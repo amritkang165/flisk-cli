@@ -368,6 +368,7 @@ describe("flisk agent sessions", () => {
       }
       expect(seen.length).toBeGreaterThanOrEqual(2);
       expect(output).toContain("Refreshing every 2s. Ctrl+C to stop.");
+      expect(output).not.toContain("\x1b[2J\x1b[H");
       expect(output.match(/Sessions for bot:/g)?.length).toBeGreaterThanOrEqual(1);
     } finally {
       child.kill("SIGINT");

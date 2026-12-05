@@ -60,6 +60,7 @@ case "$1" in
   login) exit 0 ;;
   run) exit 0 ;;
   secrets)
+    if [ -n "$FAKE_INFISICAL_FETCH_STARTED" ]; then : > "$FAKE_INFISICAL_FETCH_STARTED"; fi
     if [ -n "$FAKE_INFISICAL_SLEEP" ]; then sleep "$FAKE_INFISICAL_SLEEP"; fi
     cat "$FAKE_INFISICAL_SECRETS_FILE"
     exit 0
@@ -73,7 +74,7 @@ esac
   // BSD/macOS mktemp ignores TMPDIR when it gets no template, which would put the secrets file outside tmpDir and make
   // the leftover-file assertions vacuous; a stub that honors TMPDIR keeps them meaningful everywhere.
   const mktempStub = path.join(binDir, "mktemp");
-  writeFileSync(mktempStub, '#!/bin/sh\nf="$TMPDIR/tmp.$$"\n: > "$f"\nchmod 600 "$f"\necho "$f"\n');
+  writeFileSync(mktempStub, '#!/bin/sh\nf="$TMPDIR/tmp.$$"\n: > "$f"\nchmod 600 "$f"\nif [ -n "$FAKE_MKTEMP_DELAY" ]; then sleep "$FAKE_MKTEMP_DELAY"; fi\necho "$f"\n');
   chmodSync(mktempStub, 0o755);
 
   for (const stub of ["nc", "psql"]) {
@@ -270,6 +271,7 @@ for (const shell of availableShells()) {
 
   test(`infisical-entrypoint.sh under ${shell.name}: TERM during the fetch cleans up and does not exec the app`, async () => {
     const { workDir, binDir, tmpDir, secretsFixture } = makeFixture("API_TOKEN=abc\n");
+    const fetchStarted = path.join(workDir, "fetch-started");
     try {
       const child = spawn(
         shell.cmd,
@@ -279,7 +281,11 @@ for (const shell of availableShells()) {
             binDir,
             tmpDir,
             secretsFixture,
-            extra: { FAKE_INFISICAL_SLEEP: "2" },
+            extra: {
+              FAKE_INFISICAL_SLEEP: "2",
+              FAKE_INFISICAL_FETCH_STARTED: fetchStarted,
+              FAKE_MKTEMP_DELAY: "0.2",
+            },
           }),
         },
       );
@@ -291,10 +297,11 @@ for (const shell of availableShells()) {
       child.stderr.on("data", (chunk) => {
         stderr += chunk;
       });
-      // Wait until the temp file exists (the fetch is in flight), then terminate the entrypoint.
-      for (let i = 0; i < 100 && readdirSync(tmpDir).length === 0; i++) {
+      // mktemp creates its file before the signal traps are installed. Wait for the fetch itself.
+      for (let i = 0; i < 100 && !existsSync(fetchStarted); i++) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
+      assert.equal(existsSync(fetchStarted), true, "the fake Infisical fetch must have started");
       assert.equal(
         readdirSync(tmpDir).length,
         1,

@@ -77,6 +77,11 @@ export const configCommand = addProjectOption(new Command("config"), "config")
       .description("Regenerate all 4 master config files from .flisk/project.json")
       .option("--dry-run", "Show what would change without writing files")
       .option(
+        "--force",
+        "Overwrite tracked runtime asset files that differ from the engine copy",
+        false,
+      )
+      .option(
         "--ignore-version",
         "Continue even if the CLI does not match the project's version requirements",
         false,

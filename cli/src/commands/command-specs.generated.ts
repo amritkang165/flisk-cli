@@ -1472,6 +1472,11 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
             description: "Show what would change without writing files",
           },
           {
+            flags: "--force",
+            description: "Overwrite tracked runtime asset files that differ from the engine copy",
+            defaultValue: false,
+          },
+          {
             flags: "--ignore-version",
             description:
               "Continue even if the CLI does not match the project's version requirements",

@@ -22,7 +22,7 @@ import {
   readDistributionFile,
   writeKit,
 } from "../utils/distribution.js";
-import { errorFactories, FliskError, runCommand } from "../utils/errors.js";
+import { errorFactories, FliskError, NoResourcesError, runCommand } from "../utils/errors.js";
 import { formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
@@ -243,6 +243,11 @@ const statusSubcommand = new Command("status")
           resetting || !existing
             ? createInitialDistribution(resources)
             : mergeDistribution(existing, resources);
+        if (Object.keys(initial.apps).length === 0) {
+          throw new NoResourcesError("No resources to distribute.", [
+            "Create a resource with: flisk resource <name>",
+          ]);
+        }
         if (options.dryRun) {
           if (options.json) {
             console.log(

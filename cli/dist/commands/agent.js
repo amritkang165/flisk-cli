@@ -217,21 +217,33 @@ agentCommand
                 console.log(line);
             return;
         }
-        // Terminal watches retry failed refreshes; a pipe reports the failure and exits.
-        for (;;) {
-            const result = await load();
-            if (!result.ok && !process.stdout.isTTY) {
-                fail(result.failure);
+        // A pipe consumer such as head can close stdout between snapshots.
+        const onOutputError = (error) => {
+            if (error.code === "EPIPE")
+                process.exit(0);
+            throw error;
+        };
+        process.stdout.on("error", onOutputError);
+        try {
+            // Terminal watches retry failed refreshes; a pipe reports the failure and exits.
+            for (;;) {
+                const result = await load();
+                if (!result.ok && !process.stdout.isTTY) {
+                    fail(result.failure);
+                }
+                const lines = result.ok
+                    ? result.lines
+                    : [chalk.red(result.failure.message), ...(result.failure.hints ?? [])];
+                if (process.stdout.isTTY)
+                    process.stdout.write("\x1b[2J\x1b[H");
+                for (const line of lines)
+                    console.log(line);
+                console.log(chalk.dim(`\nRefreshing every ${WATCH_INTERVAL_MS / 1000}s. Ctrl+C to stop.`));
+                await new Promise((resolve) => setTimeout(resolve, WATCH_INTERVAL_MS));
             }
-            const lines = result.ok
-                ? result.lines
-                : [chalk.red(result.failure.message), ...(result.failure.hints ?? [])];
-            if (process.stdout.isTTY)
-                process.stdout.write("\x1b[2J\x1b[H");
-            for (const line of lines)
-                console.log(line);
-            console.log(chalk.dim(`\nRefreshing every ${WATCH_INTERVAL_MS / 1000}s. Ctrl+C to stop.`));
-            await new Promise((resolve) => setTimeout(resolve, WATCH_INTERVAL_MS));
+        }
+        finally {
+            process.stdout.off("error", onOutputError);
         }
     };
     if (options.json) {

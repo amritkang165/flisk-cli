@@ -377,6 +377,41 @@ describe("flisk agent sessions", () => {
     }
   }, 20_000);
 
+  it("ends a watch cleanly when the pipe reader closes after the first snapshot", async () => {
+    const { server, port } = await agentServer(200, LISTED);
+    const tmp = agentProject(4999);
+    const child = spawn(process.execPath, [cliPath, "agent", "sessions", "bot", "--watch"], {
+      cwd: tmp,
+      env: { ...process.env, FLISK_SERVICE_BASE_URL: `http://127.0.0.1:${port}` },
+    });
+    let output = "";
+    let stderr = "";
+    let readerClosed = false;
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+      if (!readerClosed && output.includes("Sessions for bot:")) {
+        readerClosed = true;
+        child.stdout.destroy();
+      }
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    try {
+      for (let i = 0; i < 100 && child.exitCode === null && child.signalCode === null; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(readerClosed).toBe(true);
+      expect(child.exitCode, stderr).toBe(0);
+      expect(child.signalCode).toBeNull();
+      expect(stderr).toBe("");
+    } finally {
+      child.kill("SIGINT");
+      server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 15_000);
+
   it("keeps UNKNOWN_RESOURCE ahead of any request when --session-id is omitted", async () => {
     const { envelope } = await runEnvelopeCase(envelopeProject, ["nonexistent"]);
     expect(envelope.errors[0].code).toBe("UNKNOWN_RESOURCE");

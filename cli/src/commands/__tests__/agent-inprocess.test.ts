@@ -195,6 +195,16 @@ describe("flisk agent sessions in-process", () => {
 });
 
 describe("non-interactive agent session watches", () => {
+  it("reports stdout errors other than a closed pipe", async () => {
+    vi.mocked(fetchAgent).mockImplementationOnce(async () => {
+      process.stdout.emit("error", Object.assign(new Error("disk full"), { code: "ENOSPC" }));
+      return { kind: "ok", body: LISTED };
+    });
+    const result = await run(botProject(), ["bot"], { watch: true });
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toContain("disk full");
+  });
+
   it("stops on a failed request without terminal control codes or a retry", async () => {
     vi.mocked(fetchAgent)
       .mockResolvedValueOnce({ kind: "not-running" })

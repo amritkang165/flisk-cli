@@ -377,6 +377,8 @@ services:
 
 It writes files only: it never deploys, never creates DNS records, never calls a cloud API, and writes environment variable names, never values.
 
+`flisk completion --install` and `--output <path>` are mutually exclusive. Combining them exits with status 2 before writing files. Use `--install` for the standard shell location, or `--output` for a custom file.
+
 Shell completion for `flisk resource --type` includes the `inference` preset and `sdk` registration.
 It also suggests supported values for `completion --shell`, `doctor --scope`, and `create --runtime` and `--starter`.
 

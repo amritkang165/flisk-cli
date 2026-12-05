@@ -80,9 +80,10 @@ describe("networksCommand and helpers", () => {
     tempDir = mkdtempSync(join(tmpdir(), "flisk-networks-test-"));
     process.chdir(tempDir);
     networksCommand.setOptionValue("stack", undefined);
-    networksCommand.setOptionValue("json", false);
-    networksCommand.setOptionValue("jsonLegacy", false);
-    networksCommand.setOptionValue("raw", false);
+    // Reset option sources as well as values: these flags were not supplied on the next parse.
+    networksCommand.setOptionValueWithSource("json", false, "default");
+    networksCommand.setOptionValueWithSource("jsonLegacy", false, "default");
+    networksCommand.setOptionValueWithSource("raw", false, "default");
     vi.spyOn(hostPortPlan, "createHostPortPlan").mockResolvedValue({
       ingressHttp: 80,
       ingressHttps: 443,
@@ -549,7 +550,7 @@ describe("networksCommand and helpers", () => {
       ).toEqual(["services/shop/orders-api", "services/shop/web"]);
 
       lines.length = 0;
-      networksCommand.setOptionValue("json", false);
+      networksCommand.setOptionValueWithSource("json", false, "default");
       await networksCommand.parseAsync(["node", "flisk", "--stack", "shop", "--json-legacy"], {
         from: "node",
       });
@@ -558,7 +559,7 @@ describe("networksCommand and helpers", () => {
       expect(legacyReport).toHaveLength(2);
 
       lines.length = 0;
-      networksCommand.setOptionValue("jsonLegacy", false);
+      networksCommand.setOptionValueWithSource("jsonLegacy", false, "default");
       const { exit } = captureExit();
       await expect(
         networksCommand.parseAsync(["node", "flisk", "--stack", "shop", "--raw"], {

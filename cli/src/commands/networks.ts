@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { execFileSync, spawn } from "node:child_process";
 import chalk from "chalk";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { readProjectConfig } from "../generator/template-engine.js";
 import type { ResourceStatus, ServiceUrl } from "../types/index.js";
 import { attachNoPositionalHint } from "../utils/command-helpers.js";
@@ -328,9 +328,16 @@ export const networksCommand = addProjectOption(
   .alias("urls")
   .alias("traefik")
   .option("-s, --stack <stack>", "Filter by stack name")
-  .option("--json", "Output a versioned JSON response")
-  .option("--json-legacy", "Output the legacy JSON array (deprecated)")
-  .option("--raw", "Output raw URLs only")
+  .addOption(
+    new Option("--json", "Output a versioned JSON response").conflicts(["jsonLegacy", "raw"]),
+  )
+  .addOption(
+    new Option("--json-legacy", "Output the legacy JSON array (deprecated)").conflicts([
+      "json",
+      "raw",
+    ]),
+  )
+  .addOption(new Option("--raw", "Output raw URLs only").conflicts(["json", "jsonLegacy"]))
   .addHelpText(
     "after",
     "\nExamples:\n  flisk networks\n  flisk networks --stack shop\n  flisk networks --raw\n  flisk networks --json",

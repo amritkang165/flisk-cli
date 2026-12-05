@@ -343,7 +343,7 @@ export const networksCommand = addProjectOption(
         throw errorFactories.notInProject();
       }
       const discovery = createDiscoveryContext();
-      if (options.stack && !stackExists(options.stack, discovery.resources)) {
+      if (options.stack !== undefined && !stackExists(options.stack, discovery.resources)) {
         const error = errorFactories.stackNotFound(options.stack, discovery.stackNames);
         if (options.json || options.jsonLegacy) throw error;
         error.exit();

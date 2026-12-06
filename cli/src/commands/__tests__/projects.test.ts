@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import type { Command } from "commander";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createTempDir,
   createTempProject,
@@ -16,6 +16,22 @@ async function freshProjectsCommand(): Promise<Command> {
   vi.resetModules();
   clearDiscoveryCache();
   return (await import("../projects.js")).projectsCommand;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+async function mockEmptyStaleReport(): Promise<void> {
+  const stale = await import("../../utils/stale-projects.js");
+  vi.spyOn(stale, "findStaleProjects").mockResolvedValue({
+    staleProjects: [],
+    totalContainers: 0,
+    totalVolumes: 0,
+    totalNetworks: 0,
+    totalImages: 0,
+    totalProjects: 0,
+    totalSizeBytes: 0,
+    totalSize: "0 B",
+  });
 }
 
 describe("flisk projects (human-readable)", () => {
@@ -238,6 +254,7 @@ describe("flisk projects (human-readable)", () => {
   it("supports --stale even outside of a project root", async () => {
     const emptyDir = createTempDir("flisk-projects-stale-");
     const command = await freshProjectsCommand();
+    await mockEmptyStaleReport();
     const result = await runCommandInProcess(command, ["--stale"], emptyDir);
 
     expect(result.status).toBeUndefined();
@@ -249,6 +266,7 @@ describe("flisk projects (human-readable)", () => {
   it("supports --stale --json output format", async () => {
     const emptyDir = createTempDir("flisk-projects-stale-json-");
     const command = await freshProjectsCommand();
+    await mockEmptyStaleReport();
     const result = await runCommandInProcess(command, ["--stale", "--json"], emptyDir);
 
     expect(result.status).toBeUndefined();

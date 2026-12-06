@@ -30,6 +30,8 @@ export interface StaleProject {
     cleanupCommand: string;
 }
 export interface StaleProjectsReport {
+    /** A listing failed, so callers must not present this as a complete Docker inventory. */
+    dockerQueryFailed?: boolean;
     staleProjects: StaleProject[];
     totalContainers: number;
     totalVolumes: number;

@@ -64,6 +64,8 @@ flisk projects --json --check   # Machine-readable CI validation (exit 0/1; 1 al
 - ⚙️ `TILT_RESOURCE_DEFAULTS.star` — Platform config (ports 3000-4999, health checks, memory limits)
 - ⚙️ `TILT_TECH_STACK.star` — Platform technology labels and compatibility checks, not version pins. See [the tech stack guide](../docs/tech-stack-lock.md).
 
+`flisk projects --stale` (also `flisk info --stale`) requires a readable Docker inventory. If any container, volume, network or image listing fails, it reports an error and exits 1 instead of reporting no stale projects. JSON mode returns a `DOCKER_NOT_RESPONDING` error, and `--prune` stops before confirmation or deletion.
+
 ### `flisk repos`
 
 Lists or clones the Git repositories declared under `repos` in `.flisk/project.json`, for a project that spans several repositories (see the [layout guide](../docs/layout.md)). Each entry has a `url`, a `dir` relative to the project root, and an optional `branch`.

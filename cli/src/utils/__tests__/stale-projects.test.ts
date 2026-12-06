@@ -242,7 +242,23 @@ describe("findStaleProjects", () => {
 
     expect(report.totalProjects).toBe(0);
     expect(report.staleProjects).toEqual([]);
+    expect(report.dockerQueryFailed).toBe(true);
   });
+
+  it.each(["containers", "volumes", "networks", "images"])(
+    "marks the inventory incomplete when the %s listing fails",
+    async (failedKind) => {
+      const report = await findStaleProjects({
+        records: [],
+        commandRunner: (_command, args) => {
+          if (listingKind(args) === failedKind) throw new Error("Docker query failed");
+          return "";
+        },
+      });
+      expect(report.dockerQueryFailed).toBe(true);
+      expect(report.staleProjects).toEqual([]);
+    },
+  );
 
   it("lists containers, volumes, networks and images once each for a recorded stale project", async () => {
     const name = "staleshop";

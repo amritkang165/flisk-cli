@@ -416,6 +416,7 @@ export async function findStaleProjects(options) {
         totalSizeBytes = null;
     }
     return {
+        ...(listings.failed ? { dockerQueryFailed: true } : {}),
         staleProjects,
         totalContainers,
         totalVolumes,

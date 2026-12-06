@@ -9,7 +9,7 @@ import { addYesOption, attachNoPositionalHint } from "../utils/command-helpers.j
 import { MASTER_CONFIG_FILES } from "../utils/constants.js";
 import { createDiscoveryContext } from "../utils/discovery-context.js";
 import { findRunningFliskProjects } from "../utils/down-cleanup.js";
-import { errorFactories, FliskError, requireProjectRoot, runCommand } from "../utils/errors.js";
+import { DockerNotRespondingError, errorFactories, FliskError, requireProjectRoot, runCommand, } from "../utils/errors.js";
 import { formatBytes, formatCount } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
@@ -143,6 +143,12 @@ export const projectsCommand = attachNoPositionalHint(addYesOption(new Command("
         }
         if (options.stale) {
             const report = await findStaleProjects();
+            if (report.dockerQueryFailed) {
+                throw new DockerNotRespondingError("Could not check for stale projects: Docker could not be queried.", [
+                    "Check that Docker is running and its current context is reachable",
+                    "Verify with: docker ps",
+                ]);
+            }
             if (options.prune) {
                 const force = Boolean(options.force);
                 if (!(await confirmPrune(report.staleProjects, { ...options, force })))

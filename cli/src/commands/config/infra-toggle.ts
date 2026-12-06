@@ -154,6 +154,10 @@ export function infraToggleCommand(
     .argument("<service>", "Service name (monitoring, elk, debezium, golden_image, verdaccio)")
     .showHelpAfterError(`\nThe service is one of: ${OPTIONAL_INFRA_SERVICES.join(", ")}.`)
     .option("--dry-run", "Show the planned change without writing project.json")
+    .addHelpText(
+      "after",
+      `\nExamples:\n  flisk config ${name} monitoring --dry-run\n  flisk config ${name} monitoring`,
+    )
     .option(
       "--ignore-version",
       "Continue even if the CLI does not match the project's version requirements",

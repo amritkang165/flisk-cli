@@ -1,6 +1,14 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,6 +86,26 @@ describe("flisk completion --install and --output", () => {
     expect(stdout).toContain(`Wrote ${shell} completion to:`);
     expect(stdout).toContain(outputPath);
     expect(stdout).toContain(hint);
+  });
+
+  it.each(
+    ["bash", "zsh", "fish", "powershell"].flatMap((shell) =>
+      ["--output", "-o"].map((flag) => [shell, flag]),
+    ),
+  )("rejects --install with %s %s before writing files", async (shell, flag) => {
+    const outputPath = join(workDir, "existing-completion");
+    writeFileSync(outputPath, "keep this file", "utf-8");
+    const { expectExit, exit } = captureExit();
+    try {
+      await expect(runCompletion([shell, "--install", flag, outputPath])).rejects.toThrow(
+        "process.exit",
+      );
+      expectExit(2);
+      expect(readFileSync(outputPath, "utf-8")).toBe("keep this file");
+      expect(readdirSync(home.dir)).toEqual([]);
+    } finally {
+      exit.mockRestore();
+    }
   });
 
   it("installs the bash script under ~/.bash_completion.d and prints the source line", async () => {

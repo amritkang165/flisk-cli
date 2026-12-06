@@ -1224,7 +1224,7 @@ export const COMMAND_SPECS = [
             },
             {
                 flags: "--runtime <runtime>",
-                description: "local (plain processes on your computer; default) or docker (Docker and Tilt)",
+                description: "Local processes (default: local) or Docker and Tilt (docker)",
             },
             {
                 flags: "--frontend <id>",
@@ -1578,7 +1578,11 @@ export const COMMAND_SPECS = [
                         variadic: false,
                     },
                 ],
-                helpTexts: {},
+                helpTexts: {
+                    after: [
+                        "\nExamples:\n  flisk config enable-infra monitoring --dry-run\n  flisk config enable-infra monitoring",
+                    ],
+                },
                 subcommands: [],
             },
             {
@@ -1617,7 +1621,11 @@ export const COMMAND_SPECS = [
                         variadic: false,
                     },
                 ],
-                helpTexts: {},
+                helpTexts: {
+                    after: [
+                        "\nExamples:\n  flisk config disable-infra monitoring --dry-run\n  flisk config disable-infra monitoring",
+                    ],
+                },
                 subcommands: [],
             },
         ],
@@ -2228,7 +2236,9 @@ export const COMMAND_SPECS = [
                     },
                 ],
                 arguments: [],
-                helpTexts: {},
+                helpTexts: {
+                    after: ["\nExamples:\n  flisk distribute board\n  flisk distribute board --json"],
+                },
                 subcommands: [],
             },
             {
@@ -2365,7 +2375,9 @@ export const COMMAND_SPECS = [
                     },
                 ],
                 arguments: [],
-                helpTexts: {},
+                helpTexts: {
+                    after: ["\nExamples:\n  flisk repos list\n  flisk repos list --json"],
+                },
                 subcommands: [],
             },
             {

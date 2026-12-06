@@ -95,10 +95,7 @@ export const createCommand = routeUsageErrorsToJson(addYesOption(new Command("cr
   )
   .argument("[name]", "Project folder to create (default: my-app)")
   .option("--starter <name>", "A ready-made starter project (see flisk project --list)")
-  .option(
-    "--runtime <runtime>",
-    "local (plain processes on your computer; default) or docker (Docker and Tilt)",
-  )
+  .option("--runtime <runtime>", "Local processes (default: local) or Docker and Tilt (docker)")
   .option(
     "--frontend <id>",
     "Website framework (see flisk resource --frameworks --type frontend), or none",

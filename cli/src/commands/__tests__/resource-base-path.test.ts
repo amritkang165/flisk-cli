@@ -239,6 +239,204 @@ describe("--base-path validation", () => {
       expect(promptMocks.promptMultiSelect).not.toHaveBeenCalled();
     }
 
+    // #272: the route a frontend takes must be unique in the project, and `/shop/` and `/shop` are one route.
+    describe("duplicate and catch-all base paths (#272)", () => {
+      const readBasePath = (serviceJson: string): unknown =>
+        JSON.parse(readFileSync(serviceJson, "utf8")).basePath;
+
+      /** `flisk resource <name> --type frontend --stack shop` plus the extra args. */
+      function runFrontend(
+        name: string,
+        ...extra: string[]
+      ): Promise<{ exitCode: number | undefined; errorText: string }> {
+        return runFreshResource([name, "--type", "frontend", "--stack", "shop", ...extra]);
+      }
+
+      /** A container frontend manifest under `services/shop/<name>`. */
+      function writeFrontend(
+        name: string,
+        extra: Record<string, unknown> = {},
+      ): { serviceJsonPath: string; raw: string } {
+        return writeExistingManifest(`services/shop/${name}`, {
+          appName: name,
+          appType: "frontend",
+          stack: "shop",
+          ...extra,
+        });
+      }
+
+      /** Create a frontend while collecting `console.warn` output. */
+      async function createFrontendCapturingWarnings(
+        name: string,
+        basePath: string,
+      ): Promise<{ serviceJson: string; text: string }> {
+        const warnings: string[] = [];
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation((...parts: unknown[]) => {
+          warnings.push(parts.map(String).join(" "));
+        });
+        try {
+          const serviceJson = await createFrontend(name, basePath);
+          return { serviceJson, text: warnings.join("\n") };
+        } finally {
+          warnSpy.mockRestore();
+        }
+      }
+
+      it("stores /shop/ without the trailing slash", async () => {
+        const serviceJson = await createFrontend("web", "/shop/");
+        expect(readBasePath(serviceJson)).toBe("/shop");
+        expectVerifiable(serviceJson);
+      });
+
+      it("refuses a base path another frontend already uses, names it, and suggests a free one", async () => {
+        await createFrontend("web", "/shop/");
+        const { exitCode, errorText } = await runFrontend("web4", "--base-path", "/shop", "--yes");
+        expect(exitCode).toBe(1);
+        expect(errorText).toContain("--base-path /shop is already used by web (services/shop/web)");
+        expect(errorText).toContain("Try --base-path /shop-2");
+        expect(existsSync(join(tempDir, "services", "shop", "web4"))).toBe(false);
+      });
+
+      it("refuses a base path equal to the default route of a frontend without one", async () => {
+        const { exitCode } = await runFrontend("web3", "--yes");
+        expect(exitCode).toBeUndefined();
+        const { exitCode: secondExit, errorText } = await runFrontend(
+          "other",
+          "--base-path",
+          "/web3",
+          "--yes",
+        );
+        expect(secondExit).toBe(1);
+        expect(errorText).toContain("--base-path /web3 is already used by web3");
+      });
+
+      it("refuses a second catch-all / and allows the first", async () => {
+        const serviceJson = await createFrontend("web2", "/");
+        expect(readBasePath(serviceJson)).toBe("/");
+        const { exitCode, errorText } = await runFrontend("web5", "--base-path", "/", "--yes");
+        expect(exitCode).toBe(1);
+        expect(errorText).toContain("--base-path / is already used by web2");
+        expect(existsSync(join(tempDir, "services", "shop", "web5"))).toBe(false);
+      });
+
+      it("warns when / is added next to other frontends and says the other routes win", async () => {
+        await createFrontend("web", "/shop");
+        const { serviceJson, text } = await createFrontendCapturingWarnings("web2", "/");
+        expect(readBasePath(serviceJson)).toBe("/");
+        expect(text).toContain("catch-all");
+        expect(text).toContain("longer base path");
+      });
+
+      it("warns when a frontend is added next to an existing catch-all /", async () => {
+        await createFrontend("web2", "/");
+        const { serviceJson, text } = await createFrontendCapturingWarnings("web", "/shop");
+        expect(readBasePath(serviceJson)).toBe("/shop");
+        expect(text).toContain("catch-all");
+        expect(text).toContain("web2");
+      });
+
+      it("refuses a frontend without --base-path whose default route another frontend uses", async () => {
+        await createFrontend("web", "/shop");
+        const { exitCode, errorText } = await runFrontend("shop", "--yes");
+        expect(exitCode).toBe(1);
+        expect(errorText).toContain("--base-path /shop is already used by web");
+        expect(existsSync(join(tempDir, "services", "shop", "shop"))).toBe(false);
+      });
+
+      it("accepts a native frontend on / next to another native frontend on /", async () => {
+        writeFrontend("native-a", { port: 3001, command: "node a.js", basePath: "/" });
+        const { exitCode, errorText } = await runFrontend(
+          "native-b",
+          "--base-path",
+          "/",
+          "--local",
+          "--yes",
+        );
+        expect(exitCode, errorText).toBeUndefined();
+      });
+
+      it("does not let a native frontend block a container frontend's base path", async () => {
+        writeFrontend("native-a", { port: 3001, command: "node a.js", basePath: "/shop" });
+        const serviceJson = await createFrontend("web", "/shop");
+        expect(readBasePath(serviceJson)).toBe("/shop");
+      });
+
+      it("does not treat --local as proof an existing container frontend is native", async () => {
+        await createFrontend("web", "/shop");
+        const { serviceJsonPath } = writeFrontend("other", { port: 3002, basePath: "/other" });
+        const { exitCode, errorText } = await runFrontend(
+          "other",
+          "--path",
+          "services/shop/other",
+          "--local",
+          "--base-path",
+          "/shop",
+          "--yes",
+        );
+        expect(exitCode).toBe(1);
+        expect(errorText).toContain("--base-path /shop is already used by web");
+        expect(readBasePath(serviceJsonPath)).toBe("/other");
+      });
+
+      it("accepts re-registering a frontend under a new name with its own base path", async () => {
+        const { serviceJsonPath } = writeFrontend("old-web", { port: 3000, basePath: "/shop" });
+        const { exitCode, errorText } = await runFrontend(
+          "new-web",
+          "--path",
+          "services/shop/old-web",
+          "--base-path",
+          "/shop",
+          "--yes",
+        );
+        expect(exitCode, errorText).toBeUndefined();
+        expect(readBasePath(serviceJsonPath)).toBe("/shop");
+      });
+
+      it('refuses clearing a base path when the default /<name> route is taken (--base-path "")', async () => {
+        await createFrontend("shop", "/web");
+        const { serviceJsonPath } = writeFrontend("other", { port: 3002, basePath: "/old" });
+        const { exitCode, errorText } = await runFrontend(
+          "web",
+          "--path",
+          "services/shop/other",
+          "--base-path",
+          "",
+          "--yes",
+        );
+        expect(exitCode).toBe(1);
+        expect(errorText).toContain("--base-path /web is already used by shop");
+        expect(readBasePath(serviceJsonPath)).toBe("/old");
+      });
+
+      it("takes no shared route for a manifest with a command outside discovery", async () => {
+        await createFrontend("web", "/shop");
+        const { serviceJsonPath } = writeExistingManifest("services/shop/.hidden", {
+          appName: "hidden",
+          appType: "frontend",
+          stack: "shop",
+          port: 3003,
+          command: "node server.js",
+        });
+        const { exitCode, errorText } = await runFrontend(
+          "hidden",
+          "--path",
+          "services/shop/.hidden",
+          "--local",
+          "--base-path",
+          "/shop",
+          "--yes",
+        );
+        expect(exitCode, errorText).toBeUndefined();
+        expect(readBasePath(serviceJsonPath)).toBe("/shop");
+      });
+
+      it("accepts re-registering a frontend with its own base path", async () => {
+        await createFrontend("web", "/shop");
+        const serviceJson = await createFrontend("web", "/shop/");
+        expect(readBasePath(serviceJson)).toBe("/shop");
+      });
+    });
+
     it("writes a valid path as given and the file passes the config verify checks", async () => {
       const serviceJson = await createFrontend("web", "/storefront");
       expect(JSON.parse(readFileSync(serviceJson, "utf-8")).basePath).toBe("/storefront");

@@ -47,6 +47,7 @@ import { formatPortFallbackNotice } from "../utils/port-fallback-notice.js";
 import { findPortContainer, findPortOccupant } from "../utils/port-occupant.js";
 import { applyProfiles, declaredProfiles, describeSkipped, } from "../utils/profiles.js";
 import { findForeignContainerOwners, upOwnerRefusal } from "../utils/project-owner.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { projectNameAt, recordProjectRoot } from "../utils/project-registry.js";
 import { cloneMissingRepos } from "../utils/project-repos.js";
 import { absoluteProjectArgs } from "../utils/project-resolution.js";
@@ -925,6 +926,16 @@ function upVersionFloor(run) {
                         : "FLISK_VERSION_TOO_OLD", message),
             ]),
         });
+        // Catch invalid JSON before either runtime is selected. Native projects
+        // can use a minimal manifest, so this only checks that it is a JSON object.
+        try {
+            readProjectJson(run.versionRoot, { rejectInvalid: true });
+        }
+        catch (error) {
+            if (error instanceof FliskError)
+                run.failError(error);
+            throw error;
+        }
     }
 }
 /**
@@ -1029,10 +1040,12 @@ async function upNativeRun(run) {
             console.log(chalk.gray(skippedProfilesNote(nativeProfiles.skipped)));
         }
         run.guardDisk(false);
-        // A native run has no Tilt process to discover, so record the folder with the same registry `flisk up` keeps for
-        // container projects. Commands run outside the project then find its `.flisk/native/run.json` (#4412).
         const stacks = recordableStacks(projectRoot);
-        recordProjectRoot(projectRoot, { stacks });
+        if (!run.options.dryRun) {
+            // Native runs have no Tilt process to discover. The registry lets commands
+            // outside the project find its .flisk/native/run.json (#4412).
+            recordProjectRoot(projectRoot, { stacks });
+        }
         const soleStack = stacks.length === 1 ? stacks[0] : undefined;
         const dryRunStack = soleStack &&
             run.options.dryRun &&
@@ -1046,6 +1059,8 @@ async function upNativeRun(run) {
             dependencies: nativeRun.dependencies,
             stackName: run.stackName ?? dryRunStack,
             only: run.options.only,
+            profiles: run.options.profile,
+            skipped: nativeProfiles.skipped,
             envFilePath,
             dryRun: run.options.dryRun,
             quiet: run.options.quiet,
@@ -1586,6 +1601,12 @@ function containerDryRun(run) {
             services: run.serviceNames,
             ...(run.options.only
                 ? { requested: run.options.only, declaredDependencies: run.dependencyNames }
+                : {}),
+            ...(run.options.profile && run.options.profile.length > 0
+                ? { profiles: run.options.profile }
+                : {}),
+            ...(run.profileSelection && run.profileSelection.skipped.length > 0
+                ? { skipped: run.profileSelection.skipped }
                 : {}),
             ...(run.unknownDependsOn.length > 0 ? { unknownDependsOn: run.unknownDependsOn } : {}),
             ...(run.unknownBackends.length > 0 ? { unknownBackendNames: run.unknownBackends } : {}),

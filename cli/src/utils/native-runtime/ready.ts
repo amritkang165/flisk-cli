@@ -3,6 +3,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { connect } from "node:net";
 import { commandProgram } from "../native-service.js";
+import { findOnPath } from "../which.js";
 import type { NativeServicePlan } from "./plan.js";
 
 /**
@@ -153,14 +154,29 @@ export function notReadyReason(plan: NativeServicePlan, lastFailedStatus?: numbe
 }
 
 /**
+ * Whether a program is on the PATH the service itself runs with (its own `PATH` from service.json or the .env, else
+ * this process's). The shell that runs the command looks there, not in the flisk process's PATH (#116).
+ */
+export function serviceOnPath(plan: Pick<NativeServicePlan, "env">): (program: string) => boolean {
+  const pathEnv = plan.env.PATH ?? plan.env.Path ?? process.env.PATH ?? process.env.Path ?? "";
+  return (program) => findOnPath(program, pathEnv) !== null;
+}
+
+/**
  * Why a service that gave up never became ready. Exit code 127 is the shell's "command not found": name the
  * program the service runs so the person sees what to install instead of a generic "kept exiting" (#4678).
  * A `"restart": "no"` service ran once and stopped, so its reason names how it ended instead (#5120).
  */
-export function missingProgramReason(plan: NativeServicePlan, lastExitCode: number | null): string {
+export function missingProgramReason(
+  plan: NativeServicePlan,
+  lastExitCode: number | null,
+  onPath: (program: string) => boolean = serviceOnPath(plan),
+): string {
   if (lastExitCode === 127) {
     const program = commandProgram(plan.command);
-    if (program) return `runs ${program}, which is not installed`;
+    // A program that is on PATH is not the missing one: the shell ran it, and a tool it started (`vite` for `bun run dev`) was not found.
+    if (program && !onPath(program)) return `runs ${program}, which is not installed`;
+    if (program) return "a command it runs was not found; see its output above";
   }
   if (!plan.restart) {
     return lastExitCode === null
@@ -171,9 +187,15 @@ export function missingProgramReason(plan: NativeServicePlan, lastExitCode: numb
 }
 
 /** The "command not found" clause for an exit note, empty when the command does not name a single program. */
-export function missingProgramNote(plan: NativeServicePlan): string {
+export function missingProgramNote(
+  plan: NativeServicePlan,
+  onPath: (program: string) => boolean = serviceOnPath(plan),
+): string {
   const program = commandProgram(plan.command);
-  return program ? `: ${plan.name} runs ${program}, which is not installed` : "";
+  if (!program) return "";
+  return onPath(program)
+    ? `: ${plan.name} ran ${program}, and a command it runs was not found; see its output above`
+    : `: ${plan.name} runs ${program}, which is not installed`;
 }
 
 /** Why a service's first start reported not-ready. */

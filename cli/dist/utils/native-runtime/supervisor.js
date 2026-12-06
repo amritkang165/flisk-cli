@@ -488,6 +488,12 @@ export class NativeSupervisor {
         // Exit code 127 is the shell's "command not found": say so as soon as it happens, so the first exit
         // already names the program to install instead of only the give-up note (#4678).
         const missing = service.lastExitCode === 127 ? missingProgramNote(service.plan) : "";
+        // 127 is deterministic: the same command fails the same way on every restart, so fail on the first attempt (#116).
+        if (service.lastExitCode === 127) {
+            service.gaveUp = true;
+            this.events.onNote?.(service.plan.name, `${how}${missing}; the command cannot run as written, so it is not restarted. Fix it, then run flisk up again.`);
+            return;
+        }
         if (service.quickCrashes >= MAX_QUICK_CRASHES) {
             service.gaveUp = true;
             this.events.onNote?.(service.plan.name, `${how}${missing}; it exited ${MAX_QUICK_CRASHES} times in a row, so it is not restarted. Fix it, then run flisk up again.`);

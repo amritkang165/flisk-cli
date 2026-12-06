@@ -39,7 +39,7 @@ export const createCommand = routeUsageErrorsToJson(addYesOption(new Command("cr
     .addHelpText("after", "\nExamples:\n  flisk create\n  flisk create my-app --yes --start\n  flisk create shop --frontend react --backend hono\n  flisk create api --runtime docker --extras worker,queue:nats\n  flisk create --dry-run")
     .argument("[name]", "Project folder to create (default: my-app)")
     .option("--starter <name>", "A ready-made starter project (see flisk project --list)")
-    .option("--runtime <runtime>", "local (plain processes on your computer; default) or docker (Docker and Tilt)")
+    .option("--runtime <runtime>", "Local processes (default: local) or Docker and Tilt (docker)")
     .option("--frontend <id>", "Website framework (see flisk resource --frameworks --type frontend), or none")
     .option("--backend <id>", "API framework (see flisk resource --frameworks --type backend), or none")
     .option("--language <id>", "API language (see flisk resource --help)")

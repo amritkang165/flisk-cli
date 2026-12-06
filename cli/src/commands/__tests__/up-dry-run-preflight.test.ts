@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,6 +57,26 @@ async function listen(port = 0): Promise<{ server: Server; port: number }> {
 }
 
 describe("flisk up --dry-run preflight (native runtime)", () => {
+  it.each([
+    ["{invalid\n", "Could not parse project.json at"],
+    ["[]", "must contain a JSON object"],
+  ])("refuses invalid project JSON %s before selecting a runtime", async (manifest, message) => {
+    const root = project(await freePort());
+    writeFileSync(join(root, ".flisk", "project.json"), manifest);
+    const before = hashTree(root);
+
+    const json = runFlisk(["up", "--dry-run", "--json"], { cwd: root });
+    expect(json.status).toBe(1);
+    expect(parseEnvelope(json.stdout)).toMatchObject({
+      data: { ok: false },
+      errors: [{ code: "CONFIG_INVALID", message: expect.stringContaining(message) }],
+    });
+    const text = runFlisk(["up", "--dry-run"], { cwd: root });
+    expect(text.status).toBe(1);
+    expect(text.stderr).toContain(message);
+    expect(hashTree(root)).toBe(before);
+  });
+
   it("reports the sole stack for an untargeted native dry run", async () => {
     const root = createTempProject({
       stacks: {
@@ -194,6 +214,31 @@ describe("flisk up --dry-run preflight (native runtime)", () => {
     expect(envelope.errors).toEqual([]);
     expect(hashTree(root)).toBe(before);
   });
+});
+
+describe("flisk up --dry-run --json with profiles (#355)", () => {
+  it.each([{ active: false }, { active: true }])(
+    "reports profile selection (active: $active)",
+    async ({ active }) => {
+      const service = { appType: "backend", schemaVersion: 1, command: "node server.js" };
+      const root = createTempProject({
+        resources: {
+          api: { ...service, port: await freePort() },
+          "debug-worker": { ...service, port: await freePort(), profiles: ["debug"] },
+        },
+      });
+      const args = ["up", "--dry-run", "--json"];
+      if (active) args.push("--profile", "debug");
+      const run = runFlisk(args, { cwd: root });
+      expect(run.status).toBe(0);
+      const { data } = parseEnvelope(run.stdout);
+      expect(data.services).toEqual(active ? ["api", "debug-worker"] : ["api"]);
+      expect(data.profiles).toEqual(active ? ["debug"] : undefined);
+      expect(data.skipped).toEqual(
+        active ? undefined : [{ name: "debug-worker", profiles: ["debug"] }],
+      );
+    },
+  );
 });
 
 describe("flisk up --wait --dry-run (#3696)", () => {

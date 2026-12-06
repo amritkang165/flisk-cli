@@ -62,6 +62,7 @@ reposCommand
   .command("list")
   .description("List configured repositories without cloning")
   .option("--json", "Print one JSON report")
+  .addHelpText("after", "\nExamples:\n  flisk repos list\n  flisk repos list --json")
   .action((options) => {
     try {
       const root = findProjectRoot();

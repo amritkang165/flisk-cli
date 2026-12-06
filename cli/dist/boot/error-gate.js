@@ -15,20 +15,26 @@ import { resolveHelpTarget } from "../utils/help-command.js";
  * @returns The exit code when a gate ended the run, or `undefined` to continue booting.
  */
 export function checkRootOptionGates(rootOptions) {
-    const templateArg = rootOptions.template;
-    if (templateArg && rootOptions.help) {
-        if (templateArg === "demo")
+    const { template, reset, help, unknownOption, unexpectedOperand, projectError } = rootOptions;
+    if (!template && !reset)
+        return undefined;
+    if (help) {
+        if (reset || template === "demo")
             showDemoHelp();
         else
             showHelp();
         return 0;
     }
-    if (templateArg && rootOptions.unknownOption) {
-        console.error(chalk.red(`error: unknown option '${rootOptions.unknownOption}'`));
+    if (unknownOption) {
+        console.error(chalk.red(`error: unknown option '${unknownOption}'`));
         return 1;
     }
-    if (templateArg && rootOptions.projectError) {
-        console.error(chalk.red(`❌ ${rootOptions.projectError}`));
+    if (reset && unexpectedOperand !== undefined) {
+        console.error(chalk.red(`error: too many arguments for --reset (unexpected '${unexpectedOperand}')`));
+        return 1;
+    }
+    if (projectError) {
+        console.error(chalk.red(`❌ ${projectError}`));
         return 1;
     }
     return undefined;

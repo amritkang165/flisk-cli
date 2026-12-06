@@ -48,10 +48,11 @@ export function createRootProgram() {
         writeOut: (str) => process.stdout.write(str),
         writeErr: (str) => process.stderr.write(str),
     });
-    program.helpCommand("help [command]", "Show help for a command").on("--help", () => {
+    program.helpCommand("help [command]", "Show help for a command");
+    // Render root help directly. The --help event runs after Commander writes its own help.
+    program.outputHelp = () => {
         showHelp();
         process.exit(0);
-    });
-    program.addHelpText("before", "");
+    };
     return program;
 }

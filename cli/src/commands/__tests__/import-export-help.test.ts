@@ -20,6 +20,21 @@ function helpOf(path: string[]): string {
 }
 
 describe("flisk import and flisk export help (#183)", () => {
+  it("shows examples for Compose and Tiltfile imports", () => {
+    let help = "";
+    subcommand(["import"])
+      .configureOutput({
+        writeOut: (text) => {
+          help += text;
+        },
+      })
+      .outputHelp();
+    expect(help).toMatch(/^Examples:$/m);
+    expect(help).toContain("flisk import --dry-run");
+    expect(help).toContain("flisk import ./my-app --yes");
+    expect(help).toContain("flisk import tiltfile --dry-run");
+  });
+
   it.each([
     [["import"], "Usage: flisk import "],
     [["import", "compose"], "Usage: flisk import compose "],

@@ -83,7 +83,10 @@ export async function runChecks(probe, url, options = {}) {
     add("tools/list", toolsList.status === 200 && Array.isArray(toolsValue), `${statusText(toolsList)}, tools [${toolNames.join(", ")}]`);
     for (const [index, tool] of tools.entries()) {
         const readOnly = asObject(tool.annotations).readOnlyHint;
-        add(`readOnlyHint ${toolNames[index]}`, readOnly === true, `readOnlyHint=${String(readOnly)}`);
+        const detail = readOnly === undefined
+            ? "Flisk read-only policy: annotations.readOnlyHint is missing. MCP makes it optional. Set it to true only for tools that do not modify anything. Tools that write cannot pass this check."
+            : `readOnlyHint=${String(readOnly)}`;
+        add(`readOnlyHint ${toolNames[index]}`, readOnly === true, detail);
     }
     // 3. one tools/call per tool, only when asked.
     if (!options.call) {

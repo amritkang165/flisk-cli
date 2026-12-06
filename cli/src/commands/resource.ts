@@ -2789,7 +2789,9 @@ This file contains the resource configuration for Flisk.
           ? FRONTEND_SERVICE_GITIGNORE
           : resourceType === "worker" || resourceType === "mcp"
             ? TYPESCRIPT_SERVICE_GITIGNORE
-            : []);
+            : resourceType === "agent" && !options.local
+              ? [".agent-state/"]
+              : []);
       if (serviceGitignore.length > 0 && !isExistingResource) {
         const patterns = serviceGitignore.map((pattern) =>
           pattern.replaceAll("${name}", resourceName),

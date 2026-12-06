@@ -89,6 +89,15 @@ export function checkHelpGates(argv, program) {
         showHelp();
         return 0;
     }
+    // `flisk -h <cmd>` and `flisk --help <cmd>` answer like `flisk help <cmd>` (#105), not with the
+    // root help that Commander prints for a root flag. `help` itself is not a program command, so
+    // `flisk -h help` keeps the root help that `flisk help -h` prints.
+    if ((helpArg === "-h" || helpArg === "--help") &&
+        argv[3] &&
+        !argv[3].startsWith("-") &&
+        argv[3] !== "help") {
+        argv.splice(2, 1, "help");
+    }
     const helpArgs = argv.slice(2);
     if (helpArgs[0] === "help" && helpArgs[1] === "demo" && helpArgs.length === 2) {
         showDemoHelp();

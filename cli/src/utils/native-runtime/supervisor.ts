@@ -68,6 +68,11 @@ const MAX_RESTART_DELAY_MS = 5_000;
 /** How often startup checks for the next process after one exited before it was ready. */
 const STARTUP_RETRY_POLL_MS = 25;
 const QUICK_CRASH_MS = 10_000;
+/**
+ * The notice a wrapper such as `bun run` prints when the signal Flisk sent it ends its script (#113). During a stop that is
+ * the clean shutdown, not a failure, so the terminal line is dropped. The log keeps it, and a real crash never matches.
+ */
+const STOP_SIGNAL_NOTICE = /^error: script .* was terminated by signal SIG(TERM|INT|HUP)\b/;
 
 /**
  * Delay before the retry after `crashCount` consecutive quick crashes (#3820). Doubling starts small so a service waiting on
@@ -514,6 +519,7 @@ export class NativeSupervisor {
         if (!service.sawStartupError && isStartupErrorLine(line)) {
           service.sawStartupError = true;
         }
+        if (this.stopping && STOP_SIGNAL_NOTICE.test(line)) return;
         this.events.onLine?.(name, line, stream);
       },
       onNote: this.events.onNote,

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { projectEnvLookup } from "../extra-port-publish.js";
 import { formatCount } from "../formatting.js";
 import { findProjectRoot } from "../paths.js";
+import { toPortableRelative } from "../resource-relative-path.js";
 import { discoverResourcesFromRoot } from "../services.js";
 import { extraPortsOf, isLoopbackAddress } from "../status-ports.js";
 import { findOnPath } from "../which.js";
@@ -299,7 +300,7 @@ export function checkDockerfilePorts(projectRoot = findProjectRoot() ?? process.
         if (mismatches.length === 0)
             return [];
         const configFile = filePath(projectRoot, resource);
-        const dockerFile = relative(projectRoot, dockerfilePath) || dockerfilePath;
+        const dockerFile = toPortableRelative(projectRoot, dockerfilePath);
         return [
             `${configFile} port ${declared} disagrees with ${dockerFile}: ${mismatches.join(", ")}`,
         ];

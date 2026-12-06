@@ -46,6 +46,21 @@ describe("flisk import and flisk export help (#183)", () => {
     expect(help).toContain("docker-compose.yml");
   });
 
+  it("shows an example for each export format", () => {
+    let help = "";
+    const command = subcommand(["export"]);
+    command.configureOutput({
+      writeOut: (text) => {
+        help += text;
+      },
+    });
+    command.outputHelp();
+    expect(help).toContain("Examples:");
+    expect(help).toContain("flisk export render");
+    expect(help).toContain("flisk export wrangler --resource api --dry-run");
+    expect(help).toContain("flisk export compose --out ./out");
+  });
+
   it.each([[["import"]], [["export"]]])("%j lists -h, --help", (path) => {
     expect(helpOf(path)).toMatch(/-h, --help/);
   });

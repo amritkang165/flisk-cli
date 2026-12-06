@@ -176,6 +176,7 @@ export const exportCommand = new Command("export")
     .option("--dry-run", "Print the file and write nothing", false)
     .option("-V, --version", "Print the flisk version")
     .allowUnknownOption()
+    .addHelpText("after", "\nExamples:\n  flisk export render\n  flisk export wrangler --resource api --dry-run\n  flisk export compose --out ./out")
     .action(async (args, options) => {
     if (options.version) {
         console.log(pkg.version);

@@ -84,6 +84,14 @@ agentCommand
                 message: "--watch refreshes a table on the terminal and cannot be combined with --json.",
             });
         }
+        // With an id: the one checkpoint that GET /session returns. Without: the list from GET /sessions.
+        const sessionId = options.sessionId;
+        if (sessionId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) {
+            fail({
+                code: "USAGE",
+                message: `Invalid session id ${JSON.stringify(sessionId)}: use 1-128 letters, digits, - or _.`,
+            });
+        }
         const root = findProjectRoot();
         if (!root) {
             const error = errorFactories.notInProject();
@@ -135,8 +143,6 @@ agentCommand
             });
             return;
         }
-        // With an id: the one checkpoint that GET /session returns. Without: the list from GET /sessions.
-        const sessionId = typeof options.sessionId === "string" ? options.sessionId.trim() : "";
         const notRunning = {
             code: "AGENT_NOT_RUNNING",
             message: `Agent "${resourceName}" is not responding at ${routeUrl}. Is the stack running?`,

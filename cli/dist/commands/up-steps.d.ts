@@ -232,6 +232,7 @@ export interface UpRun {
     /** The collision suffix claimCheckoutHost gave this checkout, applied once the start is real. */
     hostSuffix: string | null;
     tiltArgs: string[];
+    hasDisabledServices?: boolean;
     dryRunCommand: string;
     /** The port a running Tilt is watched on: the configured port, else the default. */
     watchedPort: number;
@@ -269,6 +270,11 @@ export interface UpRun {
  * every step's refusal goes through, and the products initialised empty.
  */
 export declare function createUpRun(stackName: string | undefined, options: UpOptions): UpRun;
+/**
+ * What `flisk up` starts: the stack selection, the --only expansion with its dependencies, and the profile filter.
+ * The empty-project refusal happens here too, before Tilt starts Traefik and Postgres for nothing (#3781).
+ */
+export declare function containerServiceSelection(run: UpRun): void;
 /**
  * The `flisk up` pipeline in order: the gates every run passes before a runtime is chosen, the runtime branches that
  * end the run early (git clone, --wait, fast no-op, inferred Node project, native run), and the container path.

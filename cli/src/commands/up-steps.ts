@@ -1180,6 +1180,7 @@ export interface UpRun {
   /** The collision suffix claimCheckoutHost gave this checkout, applied once the start is real. */
   hostSuffix: string | null;
   tiltArgs: string[];
+  hasDisabledServices?: boolean;
   dryRunCommand: string;
   /** The port a running Tilt is watched on: the configured port, else the default. */
   watchedPort: number;
@@ -2051,7 +2052,7 @@ async function containerProjectWrites(run: UpRun): Promise<void> {
  * What `flisk up` starts: the stack selection, the --only expansion with its dependencies, and the profile filter.
  * The empty-project refusal happens here too, before Tilt starts Traefik and Postgres for nothing (#3781).
  */
-function containerServiceSelection(run: UpRun): void {
+export function containerServiceSelection(run: UpRun): void {
   let servicesToStart: Awaited<ReturnType<typeof discoverResources>>;
   let stackDescription: string;
   let focusServiceNames: string[] = [];
@@ -2079,6 +2080,17 @@ function containerServiceSelection(run: UpRun): void {
     dependencyNames = selection.dependencies;
     focusServiceNames = servicesToStart.map((s) => s.name);
     stackDescription = `${formatCount(run.options.only.length, "requested service")}${dependencyNames.length > 0 ? ` plus ${dependencyNames.join(", ")}` : ""}`;
+  } else {
+    const enabledServices = servicesToStart.filter((s) => s.config?.enabled !== false);
+    if (enabledServices.length < servicesToStart.length) {
+      run.hasDisabledServices = true;
+      servicesToStart = enabledServices;
+      focusServiceNames = servicesToStart.map((s) => s.name);
+      if (!run.stackName) {
+        const allStacks = run.stacks ?? discoverStacks(servicesToStart);
+        stackDescription = `all stacks (${formatCount(allStacks.length, "stack")}, ${formatCount(servicesToStart.length, "service")})`;
+      }
+    }
   }
 
   // Services in a profile that was not asked for are left out (#2873); Tilt then gets the remaining names, not whole stacks.
@@ -2196,7 +2208,7 @@ async function containerStartupPlan(run: UpRun): Promise<void> {
   const profileSelection = run.profileSelection as ProfileSelection;
   const focusTargets =
     options.only ??
-    (profileSelection.skipped.length > 0
+    (profileSelection.skipped.length > 0 || run.hasDisabledServices
       ? run.focusServiceNames
       : run.stackName
         ? [run.stackName]

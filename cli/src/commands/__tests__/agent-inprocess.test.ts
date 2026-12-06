@@ -194,6 +194,40 @@ describe("flisk agent sessions in-process", () => {
   });
 });
 
+describe("agent session ID validation", () => {
+  it.each(
+    ["", " ", "a b", "../x", "a/b", "a.b", "é", "x".repeat(129), "s\n"].flatMap((id) =>
+      [false, true].map((json) => ({ id, json })),
+    ),
+  )("rejects invalid ID $id (JSON: $json) before contacting the agent", async ({ id, json }) => {
+    vi.mocked(fetchAgent).mockResolvedValue({ kind: "ok", body: { sessionId: id, messages: [] } });
+    const result = await run(botProject(), ["bot", "--session-id", id], { json });
+    expect(result.status).toBe(1);
+    if (json) {
+      const envelope = parseEnvelope(result.stdout.split("\n")[0] ?? "");
+      expect(envelope.errors?.[0]).toMatchObject({
+        code: "USAGE",
+        message: expect.stringContaining("1-128 letters, digits, - or _"),
+      });
+    } else {
+      expect(result.stderr + result.stdout).toContain("Invalid session id");
+      expect(result.stderr + result.stdout).toContain("1-128 letters, digits, - or _");
+    }
+    expect(fetchAgent).not.toHaveBeenCalled();
+    expect(getHostPortPlan).not.toHaveBeenCalled();
+  });
+
+  it.each(["a", "A0_-", "x".repeat(128)])("fetches the valid ID %s unchanged", async (id) => {
+    vi.mocked(fetchAgent).mockResolvedValue({ kind: "ok", body: { sessionId: id, messages: [] } });
+    const result = await run(botProject(), ["bot", "--session-id", id], { json: true });
+    expect(result.status).toBeUndefined();
+    expect(fetchAgent).toHaveBeenCalledOnce();
+    expect(fetchAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ headers: expect.objectContaining({ "x-session-id": id }) }),
+    );
+  });
+});
+
 describe("non-interactive agent session watches", () => {
   it("reports stdout errors other than a closed pipe", async () => {
     vi.mocked(fetchAgent).mockImplementationOnce(async () => {

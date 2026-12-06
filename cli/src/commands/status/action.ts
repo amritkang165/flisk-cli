@@ -321,20 +321,18 @@ export async function statusAction(options: StatusActionOptions, command: Comman
             launchResources.map((resource) => resource.name),
           )
         : null;
-    // Native launch skips locally disabled services, so they have no runtime state. Counting them
-    // would make `status --strict` fail and `unhealthy` lie about a service that was never started.
+    // Both native and container `flisk up` skip `enabled: false` services, so they have no runtime state.
+    // Counting them would make `status --strict` fail and `unhealthy` lie about a service that was never started.
     // They stay in the discovery inventory for informational output.
-    const healthResources = nativeStates ? launchResources : discovery.resources;
+    const healthResources = launchResources;
     const healthNames = new Set(healthResources.map((resource) => resource.name));
-    const healthStacks = nativeStates
-      ? discovery.stacks.map((stack) => ({
-          ...stack,
-          resources: stack.resources.filter((resource) => healthNames.has(resource.name)),
-        }))
-      : discovery.stacks;
-    const healthUnassigned = nativeStates
-      ? discovery.unassignedResources.filter((resource) => healthNames.has(resource.name))
-      : discovery.unassignedResources;
+    const healthStacks = discovery.stacks.map((stack) => ({
+      ...stack,
+      resources: stack.resources.filter((resource) => healthNames.has(resource.name)),
+    }));
+    const healthUnassigned = discovery.unassignedResources.filter((resource) =>
+      healthNames.has(resource.name),
+    );
     const nativeRun = nativeStates && projectRoot ? readNativeRunState(projectRoot) : null;
     // A checkout running under its own name can listen on a free port instead of the one in service.json.
     const runtimePorts = nativeRuntimePorts(nativeRun);

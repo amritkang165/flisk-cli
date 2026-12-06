@@ -116,6 +116,7 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
         port: resource.port ?? null,
         path: relativeResourceFolder(projectRoot, resource.configPath),
         manifest: relativeResourceManifest(projectRoot, resource.configPath),
+        ...(resource.config?.enabled === false ? { enabled: false, status: "disabled" } : {}),
       }));
       console.log(
         JSON.stringify(
@@ -171,7 +172,8 @@ export async function runResourcesList(options: ListResourcesOptions): Promise<v
         const stackInfo = resource.stack
           ? chalk.gray(` [${resource.stack}]`)
           : chalk.yellow(" [no stack]");
-        console.log(`  ${resource.name}${stackInfo}`);
+        const disabledTag = resource.config?.enabled === false ? chalk.dim(" [disabled]") : "";
+        console.log(`  ${resource.name}${stackInfo}${disabledTag}`);
       }
 
       showDetail("\nRun with --verbose for more details or --ports to see port assignments.", 0);

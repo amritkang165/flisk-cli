@@ -19,6 +19,8 @@ import { applyMigrationPlan, buildMigrationPlan } from "../utils/config-migrate.
 import { PROJECT_JSON } from "../utils/constants.js";
 import { clearDiscoveryCache } from "../utils/discovery-context.js";
 import {
+  catchAllBasePathWarning,
+  checkDuplicateBasePaths,
   checkDuplicateResourceNames,
   checkDuplicateResourcePorts,
   checkPrismaConsistency,
@@ -41,6 +43,7 @@ import {
   checkDependsOnShape,
   checkDockerfilePorts,
   checkServicePorts,
+  checkUnknownDependsOn,
   postgresVolumeWarnings,
   unsetEnvReferences,
   unsetEnvWarning,
@@ -259,6 +262,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           // starts broken with the cause only in its log (#3104); it is listed, never its would-be value.
           const duplicatePorts = checkDuplicateResourcePorts(projectRoot, resources);
           const unsetEnvRefs = unsetEnvReferences(projectRoot, resources);
+          const catchAllWarning = catchAllBasePathWarning(resources);
           const result = {
             ...verified,
             warnings: [
@@ -268,6 +272,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
                 ? []
                 : [`${duplicatePorts.message}\n    Fix: ${duplicatePorts.fix}`]),
               ...unsetEnvRefs.map(unsetEnvWarning),
+              ...(catchAllWarning ? [catchAllWarning] : []),
               ...(claudeGuardHookIsOrphaned(projectRoot)
                 ? [
                     ".claude/hooks/flisk-generated-guard.mjs exists but .claude/settings.json does not run it; add the hooks.PreToolUse entry from `flisk project` or delete the orphan script",
@@ -281,12 +286,14 @@ export const configCommand = addProjectOption(new Command("config"), "config")
           // Skipped Prisma (`didPass: null`) is not a failure — projects without Prisma stay valid (#214).
           const prismaOk =
             prismaConsistency.isSkipped === true || prismaConsistency.didPass === true;
-          // A duplicate appName, a wrong-typed dependsOn, a circular dependsOn and an invalid port are what `flisk up` refuses,
-          // so verify says the same.
+          // A duplicate appName, a wrong-typed dependsOn, a circular dependsOn, an unknown dependsOn name
+          // and an invalid port are what `flisk up` refuses, so verify says the same.
           const graphErrors = [
             checkDuplicateResourceNames(projectRoot, resources),
+            checkDuplicateBasePaths(projectRoot, resources),
             checkDependsOnShape(projectRoot, resources),
             checkCircularDependencies(projectRoot, resources),
+            checkUnknownDependsOn(projectRoot, resources),
             checkServicePorts(projectRoot, resources),
             checkDockerfilePorts(projectRoot, resources),
           ]
@@ -294,13 +301,10 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             .map((check) =>
               check.fix ? `${check.message}\n    Fix: ${check.fix}` : check.message,
             );
-          const sharedPostgresErrors = [
-            ...graphErrors,
-            ...sharedPostgres.unknownDependsOnNames.map(
-              ({ resource, name }) =>
-                `dependsOn "${name}" on ${resource} is not a known service or stack (shared platform Postgres names are postgres and database-management)`,
-            ),
-          ];
+          // The unknown-name list in the shared-Postgres evaluation is the same names the check above
+          // reports, so it is not repeated here; the structured `sharedPlatformPostgres` field below
+          // still carries it for doctor and the dry-run summary.
+          const sharedPostgresErrors = [...graphErrors];
 
           if (options.json) {
             console.log(

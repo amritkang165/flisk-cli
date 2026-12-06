@@ -20,6 +20,7 @@ import { clearDiscoveryCache } from "../utils/discovery-context.js";
 import { chooseResourcePath, isPathDiscovered, readDiscoveryPaths, } from "../utils/discovery-paths.js";
 import { errorFactories, FliskError, getErrorMessage, requireProjectRoot, runCommand, } from "../utils/errors.js";
 import { showCommandHeader } from "../utils/formatting.js";
+import { CATCH_ALL_BASE_PATH, frontendRoute, frontendRouteOfConfig, frontendsOnRoute, manifestLocation, normalizeBasePath, otherFrontends, suggestFreeBasePath, } from "../utils/frontend-routes.js";
 import { createInfraServiceJson, defaultFrameworkOfType, frameworksOfType, INFRA_PRESETS, infraFrameworkFor, isInfraFramework, isInfraResourceType, isPresetResourceType, replacementForRemovedType, } from "../utils/infra-presets.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { isPortListening } from "../utils/native-runtime.js";
@@ -211,13 +212,36 @@ export function resolveBasePath(value) {
     if (value === undefined || value === "")
         return undefined;
     const basePath = value.startsWith("/") ? value : `/${value}`;
+    // `/shop/` and `/shop` are one route, so only the one form is stored (#272).
     if (isValidBasePath(basePath))
-        return basePath;
+        return normalizeBasePath(basePath);
     const suggestion = suggestBasePath(value);
     throw new FliskError(`--base-path must be a path such as /storefront (lower-case letters, digits, "-" and "/"), not ${JSON.stringify(value)}.`, [
         `Try --base-path ${suggestion}`,
         "Or leave --base-path out to use the service name as the default route (such as /web)",
     ]);
+}
+/**
+ * A frontend's route must be its own (#272). Refuses a base path another frontend already serves, naming it and suggesting a
+ * free one. `/` is the catch-all and is allowed for one frontend; next to other frontends it prints a warning that states
+ * the precedence. The resource being registered again is not its own conflict.
+ */
+function assertBasePathAvailable(projectRoot, basePath, name, selfPath, resources) {
+    const [taken] = frontendsOnRoute(basePath, resources, selfPath);
+    if (taken) {
+        throw new FliskError(`--base-path ${basePath} is already used by ${taken.name} (${manifestLocation(projectRoot, taken)}).`, [
+            `Try --base-path ${suggestFreeBasePath(basePath, name, resources)}`,
+            "Or change the base path of the other frontend first",
+        ]);
+    }
+    const others = otherFrontends(resources, selfPath);
+    const catchAllOwner = others.find((other) => frontendRoute(other) === CATCH_ALL_BASE_PATH);
+    if (basePath === CATCH_ALL_BASE_PATH && others.length > 0) {
+        console.warn(chalk.yellow(`⚠  --base-path / is the catch-all: ${name} serves every path not taken by another route. A longer base path wins, so the other frontends keep their own routes, but a mistyped URL lands on ${name}.`));
+    }
+    else if (basePath !== CATCH_ALL_BASE_PATH && catchAllOwner) {
+        console.warn(chalk.yellow(`⚠  ${catchAllOwner.name} is the catch-all on /: it serves every path not taken by another route. ${name} on ${basePath} wins for its own paths (a longer base path wins), but a mistyped URL lands on ${catchAllOwner.name}.`));
+    }
 }
 function assertExistingFrontendBasePath(existingBasePath, existingServiceJsonPath) {
     if (existingBasePath === undefined)
@@ -1419,6 +1443,35 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         if (sameName) {
             throw new FliskError(`A resource named "${resourceName}" already exists at ${relative(projectRoot, resolve(sameName.path))}.`, ["Pick another name, or remove or rename the existing resource first"]);
         }
+        // The route this frontend takes on the shared router must be its own (#272). It is read from the manifest that will be
+        // written: a frontend with a `command` runs as a local process and takes none, and one without an explicit basePath
+        // serves `/<name>`. The same function decides it again from the fresh manifest after the confirmation prompt.
+        const registersExistingManifest = shouldRegisterExisting && hasServiceJson;
+        const routeOfManifest = (manifest) => resourceType === "frontend" ? frontendRouteOfConfig(manifest, resourceName) : undefined;
+        let sharedRoute;
+        if (registersExistingManifest) {
+            const current = suppliedExistingManifest?.path === resolve(fullPath, SERVICE_JSON)
+                ? suppliedExistingManifest.config
+                : readExistingManifest(projectRoot, finalResourcePath)?.config;
+            if (current) {
+                const { basePath: _current, ...withoutBasePath } = current;
+                sharedRoute = routeOfManifest({
+                    ...(options.basePath !== undefined ? withoutBasePath : current),
+                    appName: resourceName,
+                    appType: effectiveManifestType(current) || earlyAppType,
+                    ...(options.basePath !== undefined && basePath !== undefined && { basePath }),
+                });
+            }
+        }
+        else if (earlyAppType === "frontend" && !options.local) {
+            sharedRoute = routeOfManifest({
+                appType: "frontend",
+                ...(basePath !== undefined && { basePath }),
+            });
+        }
+        if (sharedRoute !== undefined) {
+            assertBasePathAvailable(projectRoot, sharedRoute, resourceName, fullPath, allResources);
+        }
         // Re-registering a resource sees its own port in `allResources`, which would move it to the next free port on every
         // run (#4183). Keep the port already in its service.json unless --port explicitly asks for a different one.
         const existingPort = shouldRegisterExisting && hasServiceJson && !options.port && !isInference
@@ -1745,6 +1798,15 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             }
             updatedServiceJson = buildRegisteredServiceJson(fresh);
             registrationUnchanged = isDeepStrictEqual(fresh, updatedServiceJson);
+        }
+        // Another command may have claimed the route while the prompt was open. Recheck against fresh discovery, from the route
+        // of the manifest about to be written; this narrows the window but is not atomic with the manifest write.
+        if (!(options.dryRun || assumeYes || (hasAllInputs && !process.stdin.isTTY))) {
+            const finalRoute = updatedServiceJson ? routeOfManifest(updatedServiceJson) : sharedRoute;
+            if (finalRoute !== undefined) {
+                clearDiscoveryCache();
+                assertBasePathAvailable(projectRoot, finalRoute, resourceName, fullPath, discoverResources());
+            }
         }
         const plan = new ResourceFilePlan();
         const preview = () => {
@@ -2134,7 +2196,7 @@ This file contains the resource configuration for Flisk.
                         ? [".agent-state/"]
                         : []);
         if (serviceGitignore.length > 0 && !isExistingResource) {
-            const patterns = serviceGitignore.map((pattern) => pattern.replaceAll("${name}", resourceName));
+            const patterns = serviceGitignore.map((pattern) => pattern.replaceAll(/\$\{name\}/g, resourceName));
             tasks.push({
                 type: "text",
                 filename: ".gitignore",

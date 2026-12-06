@@ -196,6 +196,31 @@ describe("flisk up --dry-run preflight (native runtime)", () => {
   });
 });
 
+describe("flisk up --dry-run --json with profiles (#355)", () => {
+  it.each([{ active: false }, { active: true }])(
+    "reports profile selection (active: $active)",
+    async ({ active }) => {
+      const service = { appType: "backend", schemaVersion: 1, command: "node server.js" };
+      const root = createTempProject({
+        resources: {
+          api: { ...service, port: await freePort() },
+          "debug-worker": { ...service, port: await freePort(), profiles: ["debug"] },
+        },
+      });
+      const args = ["up", "--dry-run", "--json"];
+      if (active) args.push("--profile", "debug");
+      const run = runFlisk(args, { cwd: root });
+      expect(run.status).toBe(0);
+      const { data } = parseEnvelope(run.stdout);
+      expect(data.services).toEqual(active ? ["api", "debug-worker"] : ["api"]);
+      expect(data.profiles).toEqual(active ? ["debug"] : undefined);
+      expect(data.skipped).toEqual(
+        active ? undefined : [{ name: "debug-worker", profiles: ["debug"] }],
+      );
+    },
+  );
+});
+
 describe("flisk up --wait --dry-run (#3696)", () => {
   it("prints the plan, never a healthy stack, and starts nothing", async () => {
     const port = await freePort();

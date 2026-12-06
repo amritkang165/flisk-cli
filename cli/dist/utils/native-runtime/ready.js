@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
 import { commandProgram } from "../native-service.js";
+import { findOnPath } from "../which.js";
 /**
  * The readiness seam of the native runtime: how a local process proves it is up (its health URL, its port,
  * a `healthCheck.command`, or just staying alive), plus the process-liveness checks the rest of the runtime
@@ -134,15 +135,26 @@ export function notReadyReason(plan, lastFailedStatus) {
     return "the process exited before it was ready";
 }
 /**
+ * Whether a program is on the PATH the service itself runs with (its own `PATH` from service.json or the .env, else
+ * this process's). The shell that runs the command looks there, not in the flisk process's PATH (#116).
+ */
+export function serviceOnPath(plan) {
+    const pathEnv = plan.env.PATH ?? plan.env.Path ?? process.env.PATH ?? process.env.Path ?? "";
+    return (program) => findOnPath(program, pathEnv) !== null;
+}
+/**
  * Why a service that gave up never became ready. Exit code 127 is the shell's "command not found": name the
  * program the service runs so the person sees what to install instead of a generic "kept exiting" (#4678).
  * A `"restart": "no"` service ran once and stopped, so its reason names how it ended instead (#5120).
  */
-export function missingProgramReason(plan, lastExitCode) {
+export function missingProgramReason(plan, lastExitCode, onPath = serviceOnPath(plan)) {
     if (lastExitCode === 127) {
         const program = commandProgram(plan.command);
-        if (program)
+        // A program that is on PATH is not the missing one: the shell ran it, and a tool it started (`vite` for `bun run dev`) was not found.
+        if (program && !onPath(program))
             return `runs ${program}, which is not installed`;
+        if (program)
+            return "a command it runs was not found; see its output above";
     }
     if (!plan.restart) {
         return lastExitCode === null
@@ -152,9 +164,13 @@ export function missingProgramReason(plan, lastExitCode) {
     return "kept exiting; see its output above";
 }
 /** The "command not found" clause for an exit note, empty when the command does not name a single program. */
-export function missingProgramNote(plan) {
+export function missingProgramNote(plan, onPath = serviceOnPath(plan)) {
     const program = commandProgram(plan.command);
-    return program ? `: ${plan.name} runs ${program}, which is not installed` : "";
+    if (!program)
+        return "";
+    return onPath(program)
+        ? `: ${plan.name} ran ${program}, and a command it runs was not found; see its output above`
+        : `: ${plan.name} runs ${program}, which is not installed`;
 }
 /** Why a service's first start reported not-ready. */
 export function startFailureReason(plan, gaveUp, lastExitCode, readyTimeoutMs, lastFailedStatus) {

@@ -38,13 +38,18 @@ export declare function waitForServiceReady(plan: Pick<NativeServicePlan, "healt
 /** What a service that never became ready was waiting for. */
 export declare function notReadyReason(plan: NativeServicePlan, lastFailedStatus?: number): string;
 /**
+ * Whether a program is on the PATH the service itself runs with (its own `PATH` from service.json or the .env, else
+ * this process's). The shell that runs the command looks there, not in the flisk process's PATH (#116).
+ */
+export declare function serviceOnPath(plan: Pick<NativeServicePlan, "env">): (program: string) => boolean;
+/**
  * Why a service that gave up never became ready. Exit code 127 is the shell's "command not found": name the
  * program the service runs so the person sees what to install instead of a generic "kept exiting" (#4678).
  * A `"restart": "no"` service ran once and stopped, so its reason names how it ended instead (#5120).
  */
-export declare function missingProgramReason(plan: NativeServicePlan, lastExitCode: number | null): string;
+export declare function missingProgramReason(plan: NativeServicePlan, lastExitCode: number | null, onPath?: (program: string) => boolean): string;
 /** The "command not found" clause for an exit note, empty when the command does not name a single program. */
-export declare function missingProgramNote(plan: NativeServicePlan): string;
+export declare function missingProgramNote(plan: NativeServicePlan, onPath?: (program: string) => boolean): string;
 /** Why a service's first start reported not-ready. */
 export declare function startFailureReason(plan: NativeServicePlan, gaveUp: boolean, lastExitCode: number | null, readyTimeoutMs?: number, lastFailedStatus?: number): string;
 /** Why a ready service was reported unhealthy after its periodic re-probes kept failing (#4692). */

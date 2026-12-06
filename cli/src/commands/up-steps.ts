@@ -1547,10 +1547,12 @@ async function upNativeRun(run: UpRun): Promise<void> {
       console.log(chalk.gray(skippedProfilesNote(nativeProfiles.skipped)));
     }
     run.guardDisk(false);
-    // A native run has no Tilt process to discover, so record the folder with the same registry `flisk up` keeps for
-    // container projects. Commands run outside the project then find its `.flisk/native/run.json` (#4412).
     const stacks = recordableStacks(projectRoot);
-    recordProjectRoot(projectRoot, { stacks });
+    if (!run.options.dryRun) {
+      // Native runs have no Tilt process to discover. The registry lets commands
+      // outside the project find its .flisk/native/run.json (#4412).
+      recordProjectRoot(projectRoot, { stacks });
+    }
     const soleStack = stacks.length === 1 ? stacks[0] : undefined;
     const dryRunStack =
       soleStack &&
@@ -1567,6 +1569,8 @@ async function upNativeRun(run: UpRun): Promise<void> {
       dependencies: nativeRun.dependencies,
       stackName: run.stackName ?? dryRunStack,
       only: run.options.only,
+      profiles: run.options.profile,
+      skipped: nativeProfiles.skipped,
       envFilePath,
       dryRun: run.options.dryRun,
       quiet: run.options.quiet,
@@ -2225,6 +2229,12 @@ function containerDryRun(run: UpRun): void {
       services: run.serviceNames,
       ...(run.options.only
         ? { requested: run.options.only, declaredDependencies: run.dependencyNames }
+        : {}),
+      ...(run.options.profile && run.options.profile.length > 0
+        ? { profiles: run.options.profile }
+        : {}),
+      ...(run.profileSelection && run.profileSelection.skipped.length > 0
+        ? { skipped: run.profileSelection.skipped }
         : {}),
       ...(run.unknownDependsOn.length > 0 ? { unknownDependsOn: run.unknownDependsOn } : {}),
       ...(run.unknownBackends.length > 0 ? { unknownBackendNames: run.unknownBackends } : {}),

@@ -149,6 +149,8 @@ export interface NativeUpInput {
   dependencies: string[];
   stackName?: string;
   only?: string[];
+  profiles?: string[];
+  skipped?: Array<{ name: string; profiles: string[] }>;
   /** The env file of the run (`--env-file`), else the project .env when it exists. */
   envFilePath?: string;
   dryRun?: boolean;
@@ -667,6 +669,8 @@ export async function nativeUpDryRun(run: NativeUpRun): Promise<void> {
     stack: input.stackName ?? null,
     services: run.serviceNames,
     ...(input.only ? { requested: input.only, declaredDependencies: input.dependencies } : {}),
+    ...(input.profiles && input.profiles.length > 0 ? { profiles: input.profiles } : {}),
+    ...(input.skipped && input.skipped.length > 0 ? { skipped: input.skipped } : {}),
     startOrder: run.startOrder,
     ...(run.containers.length > 0
       ? { containers: run.containers.map((service) => service.name) }

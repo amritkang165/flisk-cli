@@ -15,8 +15,10 @@ import { isMasterConfigFileName } from "../../types/index.js";
 import { handleDryRun } from "../../utils/command-helpers.js";
 import {
   MASTER_CONFIG_FILES,
+  PACKAGE_JSON,
   RESOURCE_DEFAULTS_FILE,
   TECH_STACK_FILE,
+  TILTIGNORE_FILE,
 } from "../../utils/constants.js";
 import { errorFactories, requireProjectRoot, runCommand } from "../../utils/errors.js";
 import { enforceFliskVersionGate } from "../../utils/flisk-version-gate.js";
@@ -252,6 +254,20 @@ export async function regenerateAction(options: {
           } else {
             console.log(chalk.green(`\n✅ ${group.title} — all up to date`));
             console.log(chalk.gray(`   ${group.description}\n`));
+          }
+        }
+
+        // The real run also creates these project-root files; list them so the dry run does not hide them.
+        const rootFiles = [PACKAGE_JSON, TILTIGNORE_FILE].filter(
+          (file) => !existsSync(join(projectRoot, file)),
+        );
+        if (rootFiles.length > 0) {
+          hasChanges = true;
+          console.log(chalk.blue("\n📁 Project root"));
+          console.log(chalk.gray("   Written at the project root by the real run\n"));
+          for (const file of rootFiles) {
+            console.log(chalk.yellow(`  📁 ${file}`));
+            console.log(chalk.gray("     Status: NEW (file does not exist)\n"));
           }
         }
 

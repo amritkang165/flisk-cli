@@ -16,6 +16,16 @@ import { showHelp } from "./commands/help.js";
 // Commander creates implicit help separately for each command.
 export function standardizeCommandHelp(command) {
     command.configureHelp({
+        commandUsage(cmd) {
+            const usage = Help.prototype.commandUsage.call(this, cmd);
+            const aliases = cmd.aliases();
+            // Commander includes only the first alias in the usage line.
+            if (aliases.length < 2)
+                return usage;
+            const original = `${cmd.name()}|${aliases[0]} ${cmd.usage()}`;
+            const names = [cmd.name(), ...aliases].join("|");
+            return `${usage.slice(0, -original.length)}${names} ${cmd.usage()}`;
+        },
         ...command.configureHelp(),
         optionDescription(option) {
             if (option.flags === "-h, --help")

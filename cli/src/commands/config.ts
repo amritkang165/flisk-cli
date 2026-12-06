@@ -74,7 +74,7 @@ export const configCommand = addProjectOption(new Command("config"), "config")
   .description("Manage project configuration and regenerate master files")
   .addCommand(
     new Command("regenerate")
-      .description("Regenerate all 4 master config files from .flisk/project.json")
+      .description("Regenerate the master config files from .flisk/project.json")
       .option("--dry-run", "Show what would change without writing files")
       .option(
         "--force",

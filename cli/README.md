@@ -40,6 +40,12 @@ Every command and flag: [mega cheat sheet](../docs/cheat-sheet.md).
 
 `flisk agent sessions <resource> --session-id <id>` accepts 1-128 ASCII letters, digits, hyphens or underscores. Invalid IDs are rejected before contacting the agent. Omit `--session-id` to list all sessions.
 
+`flisk distribute status --init` requires at least one app in the resulting distribution. If there are none, it exits with status 1 and writes nothing, including with `--dry-run` or `--reset`. Create a resource with `flisk resource <name>` first. `--merge` and its `--force` alias still preserve existing app entries when no new resources are discovered.
+
+New agents using the file checkpoint store ignore the default `.agent-state/` folder, including agents created without `--local` and later run as local processes. Registering an existing resource preserves its custom `.gitignore`.
+
+When Flisk completes missing or empty generated values in an existing project `.env`, it restricts the file to owner read/write permissions (`0600`) before writing them. Existing non-empty values are preserved. If the file already needs no completion, its contents and permissions are left alone.
+
 `flisk open --print` waits for a frontend to answer, like `flisk open`, then writes only its URL and a newline to stdout. Local-process projects use the frontend's localhost port. If no frontend is available, it reports the problem on stderr and exits with status 1. `flisk open --json` (or `flisk open --print --json`) outputs the standard machine envelope with `{ url, resource }` on stdout. `flisk open <name>` acts on that frontend instead of the first ready one, and works with `--print` and `--json`; a name that is not a frontend of the project fails with `Resource "<name>" not found` and lists the frontends.
 
 ---

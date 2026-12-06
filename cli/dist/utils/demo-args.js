@@ -40,13 +40,13 @@ export function parseDemoRootOptions(argv) {
         if (arg === undefined)
             break;
         if (arg === "--") {
-            if (result.reset)
+            if (result.reset || result.template === "demo")
                 result.unexpectedOperand ??= args[index + 1];
             break;
         }
         if (!arg.startsWith("-")) {
-            if (!result.reset)
-                break; // a subcommand: everything after it belongs to that command
+            if (!result.reset && result.template !== "demo")
+                break; // a subcommand owns the rest
             result.unexpectedOperand ??= arg;
             continue;
         }

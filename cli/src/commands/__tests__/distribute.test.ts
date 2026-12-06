@@ -377,6 +377,7 @@ describe("distribute kit", () => {
     expect(envelope.schemaVersion).toBe(1);
     expect(envelope.data.schemaVersion).toBeUndefined();
     expect(envelope.data.resource).toBe("helper");
+    expect(envelope.data.outDir).toBe("distribution/helper");
     expect(envelope.data.didExist).toBe(false);
     expect(envelope.data.writtenFiles).toEqual(
       expect.arrayContaining([

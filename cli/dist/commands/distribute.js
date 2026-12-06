@@ -78,14 +78,15 @@ const kitCommand = new Command("kit")
         const outDir = path.resolve(options.out ?? path.join(root, "distribution", resource.name));
         const didExist = kit.files.some((file) => fs.existsSync(path.join(outDir, file.path)));
         if (options.json) {
+            const reportPath = (file) => (path.relative(root, file) || file).split(path.sep).join("/");
             if (options.dryRun) {
                 console.log(JSON.stringify(createMachineEnvelope({
                     resource: resource.name,
-                    outDir: path.relative(root, outDir) || outDir,
+                    outDir: reportPath(outDir),
                     didExist,
                     writtenFiles: [],
                     plannedFiles: kit.files.map((file) => ({
-                        path: path.relative(root, path.join(outDir, file.path)) || file.path,
+                        path: reportPath(path.join(outDir, file.path)),
                         content: file.content,
                     })),
                     warnings: kit.warnings,
@@ -95,9 +96,9 @@ const kitCommand = new Command("kit")
                 const written = writeKit(kit, outDir, Boolean(options.force));
                 console.log(JSON.stringify(createMachineEnvelope({
                     resource: resource.name,
-                    outDir: path.relative(root, outDir) || outDir,
+                    outDir: reportPath(outDir),
                     didExist,
-                    writtenFiles: written.map((file) => path.relative(root, file) || file),
+                    writtenFiles: written.map(reportPath),
                     plannedFiles: [],
                     warnings: kit.warnings,
                 })));

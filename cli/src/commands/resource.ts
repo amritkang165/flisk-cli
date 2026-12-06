@@ -706,6 +706,9 @@ export function createPackageJson(
       typecheck: "tsc -p tsconfig.test.json --noEmit",
       lint: "biome check .",
       "lint:fix": "biome check . --write",
+      ...(drizzleEnabled
+        ? { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" }
+        : {}),
     },
     dependencies: {
       ...(isFrontend ? {} : (backendFramework?.dependencies ?? { hono: "^4.0.0" })),
@@ -1083,6 +1086,8 @@ function backendInventory(language: string | undefined): BackendFrameworkInvento
   return language === undefined ? all : all.filter((framework) => framework.compatible);
 }
 
+const DEFAULT_RESOURCE_TYPE = "backend";
+
 /**
  * Prints the framework inventory for the requested resource type.
  *
@@ -1094,9 +1099,9 @@ function printFrameworkInventory(
   isTypeExplicit: boolean,
 ): void {
   const listing = frameworkListing(options);
-  if (!isTypeExplicit && listing.type === "backend") {
+  if (!isTypeExplicit && listing.type === DEFAULT_RESOURCE_TYPE) {
     console.error(
-      "Listing backend frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.",
+      `Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.`,
     );
   }
   if (listing.type === "frontend") {
@@ -1172,14 +1177,15 @@ function frameworkListing(options: {
   | { type: "frontend" }
   | { type: "backend"; language: string | undefined }
   | { type: InfraResourceType } {
-  const resourceType = parseResourceType(options.type ?? "backend");
+  const requestedType = options.type ?? DEFAULT_RESOURCE_TYPE;
+  const resourceType = parseResourceType(requestedType);
   if (isInfraResourceType(resourceType)) {
     return { type: resourceType };
   }
   if (resourceType !== "frontend" && resourceType !== "backend") {
-    throw new FliskError(`No frameworks are registered for --type ${resourceType}.`, [
+    throw new FliskError(`No frameworks are registered for --type ${requestedType}.`, [
       `Use --type ${["frontend", "backend", "database", ...Object.keys(PRESET_RESOURCE_TYPES)].join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
-      "Omit --type to list the frontend frameworks",
+      `Omit --type to list the ${DEFAULT_RESOURCE_TYPE} frameworks`,
     ]);
   }
 
@@ -1352,11 +1358,11 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
   .option(
     "-t, --type <type>",
     "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk",
-    "backend",
+    DEFAULT_RESOURCE_TYPE,
   )
   .option(
     "--framework <id>",
-    "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, minio, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq",
+    "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)",
   )
   .option(
     "--frameworks",
@@ -2566,6 +2572,8 @@ This file contains the resource configuration for Flisk.
       );
       if (prismaEnabled && resourceType === "backend") {
         serviceJson.dependsOn = [`${resourceName}-migrator`];
+      } else if (drizzleEnabled && !options.local) {
+        serviceJson.dependsOn = ["postgres"];
       }
       // A frontend is wired to the first backend already in its stack, so its starter can call that API out of the box.
       const frontendBackendName =
@@ -3010,6 +3018,16 @@ This file contains the resource configuration for Flisk.
             : rawInstallHint;
       console.log(chalk.gray(`  ${installHint}`));
       if (!needsLocalScaffold) console.log(chalk.gray(`  flisk up ${stackName}`));
+      if (drizzleEnabled) {
+        console.log(
+          chalk.gray("  Define tables in src/schema.ts, then run `bun run db:generate`."),
+        );
+        console.log(
+          chalk.gray(
+            "  Once PostgreSQL is reachable, set DATABASE_URL and run `bun run db:migrate` from this resource directory.",
+          ),
+        );
+      }
       return report("created");
     };
 

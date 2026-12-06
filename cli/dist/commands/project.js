@@ -208,9 +208,11 @@ export const projectCommand = addYesOption(new Command("project"))
             }
             if (allFilesExist && projectJsonExists) {
                 const projectConfig = readProjectConfig(projectRoot);
-                showSuccess("Project configuration is valid");
-                showDetail(`Project: ${projectConfig.project.name}`, 3);
-                showDetail(`Phases: ${Object.keys(projectConfig.phases).join(", ")}`, 3);
+                if (!quiet) {
+                    showSuccess("Project configuration is valid");
+                    showDetail(`Project: ${projectConfig.project.name}`, 3);
+                    showDetail(`Phases: ${Object.keys(projectConfig.phases).join(", ")}`, 3);
+                }
                 process.exit(0);
             }
             else {

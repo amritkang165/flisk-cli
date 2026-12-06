@@ -10,7 +10,7 @@ export interface DemoRootOptions {
     projectError?: string;
     /** The first root option the one-command flow does not know, without any `=value`. */
     unknownOption?: string;
-    /** The first extra positional argument in a reset invocation. */
+    /** The first extra positional argument in a demo or reset invocation. */
     unexpectedOperand?: string;
 }
 /**

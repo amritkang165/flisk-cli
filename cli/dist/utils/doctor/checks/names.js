@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
-import { relative } from "node:path";
 import { BRING_YOUR_OWN_TYPE } from "../../constants.js";
 import { formatCount } from "../../formatting.js";
+import { CATCH_ALL_BASE_PATH, duplicateFrontendRoutes, frontendRoute, } from "../../frontend-routes.js";
 import { isNativeService } from "../../native-service.js";
 import { findProjectRoot } from "../../paths.js";
 import { isApiServiceType } from "../../resource-kind.js";
+import { relativeResourceManifest } from "../../resource-relative-path.js";
 import { discoverResourcesFromRoot } from "../../services.js";
 /**
  * Two resources with one appName share a Compose service name and Traefik router and service names
@@ -15,7 +16,7 @@ export function checkDuplicateResourceNames(projectRoot = findProjectRoot() ?? p
     const byName = new Map();
     for (const resource of resources) {
         const paths = byName.get(resource.name) ?? [];
-        paths.push(relative(projectRoot, resource.configPath) || resource.configPath);
+        paths.push(relativeResourceManifest(projectRoot, resource.configPath));
         byName.set(resource.name, paths);
     }
     const duplicates = [...byName].filter(([, paths]) => paths.length > 1);
@@ -33,6 +34,42 @@ export function checkDuplicateResourceNames(projectRoot = findProjectRoot() ?? p
         message: `${formatCount(duplicates.length, "appName")} used by more than one resource:\n    ${lines.join("\n    ")}`,
         fix: 'Give each resource its own "appName" in its service.json. The name becomes the Compose service and the Traefik router, so two resources with one name collide',
     };
+}
+/**
+ * Two frontends on one route (`/shop` and `/shop/` count as one, and a frontend without a basePath sits on `/<name>`):
+ * which one answers depends on router order. Flisk refuses this when it creates the resource; this finds it in a project
+ * edited by hand.
+ */
+export function checkDuplicateBasePaths(projectRoot = findProjectRoot() ?? process.cwd(), resources = discoverResourcesFromRoot(projectRoot)) {
+    const duplicates = [...duplicateFrontendRoutes(resources)];
+    if (duplicates.length === 0) {
+        return {
+            name: "Duplicate frontend base paths",
+            didPass: true,
+            message: "Every frontend has its own base path",
+        };
+    }
+    const lines = duplicates.map(([route, items]) => `${route}: ${items
+        .map((r) => r.name)
+        .sort((a, b) => a.localeCompare(b))
+        .join(", ")}`);
+    return {
+        name: "Duplicate frontend base paths",
+        didPass: false,
+        message: `${formatCount(duplicates.length, "base path")} used by more than one frontend:\n    ${lines.join("\n    ")}`,
+        fix: 'Give each frontend its own "basePath" in its service.json (for example /shop-2); with two on one route, which one answers depends on router order',
+    };
+}
+/**
+ * A frontend on `/` next to other frontends. Valid, so a warning: `/` serves every path no other route takes, and the
+ * engine gives the longer base path the higher Traefik priority, so the other frontends keep their own routes.
+ */
+export function catchAllBasePathWarning(resources) {
+    const catchAll = resources.filter((r) => frontendRoute(r) === CATCH_ALL_BASE_PATH);
+    const others = resources.filter((r) => frontendRoute(r) !== undefined && frontendRoute(r) !== CATCH_ALL_BASE_PATH);
+    if (catchAll.length === 0 || others.length === 0)
+        return undefined;
+    return `${catchAll.map((r) => r.name).join(", ")} uses the catch-all base path "/": it serves every path not taken by another route (a longer base path wins), including a path meant for ${others.map((r) => r.name).join(", ")} that is mistyped or not routed`;
 }
 /** A resource that gets a Traefik route to its own `port`: a backend, an mcp server, an agent, or a bring-your-own resource that is not opted out. */
 function isRoutedToPort(resource) {

@@ -38,6 +38,14 @@ Every command and flag: [mega cheat sheet](../docs/cheat-sheet.md).
 
 `flisk agent sessions <resource> --watch` refreshes every two seconds. In a terminal it redraws the display and retries failed requests so it can recover after an agent restart. When stdout is piped or redirected, it appends snapshots without clear-screen escape codes and exits with status 1 on a failed request. `--watch` cannot be combined with `--json`.
 
+`flisk networks --stack <name>` requires an existing stack name. An empty value, including `--stack "$STACK"` when `STACK` is unset, reports an error and exits with status 1. Omit `--stack` to list all stacks.
+
+`flisk distribute status --init` requires at least one app in the resulting distribution. If there are none, it exits with status 1 and writes nothing, including with `--dry-run` or `--reset`. Create a resource with `flisk resource <name>` first. `--merge` and its `--force` alias still preserve existing app entries when no new resources are discovered.
+
+New agents using the file checkpoint store ignore the default `.agent-state/` folder, including agents created without `--local` and later run as local processes. Registering an existing resource preserves its custom `.gitignore`.
+
+When Flisk completes missing or empty generated values in an existing project `.env`, it restricts the file to owner read/write permissions (`0600`) before writing them. Existing non-empty values are preserved. If the file already needs no completion, its contents and permissions are left alone.
+
 `flisk open --print` waits for a frontend to answer, like `flisk open`, then writes only its URL and a newline to stdout. Local-process projects use the frontend's localhost port. If no frontend is available, it reports the problem on stderr and exits with status 1. `flisk open --json` (or `flisk open --print --json`) outputs the standard machine envelope with `{ url, resource }` on stdout. `flisk open <name>` acts on that frontend instead of the first ready one, and works with `--print` and `--json`; a name that is not a frontend of the project fails with `Resource "<name>" not found` and lists the frontends.
 
 ---
@@ -380,6 +388,8 @@ services:
 - Any other code is passed through from `flisk-export` unchanged.
 
 It writes files only: it never deploys, never creates DNS records, never calls a cloud API, and writes environment variable names, never values.
+
+`flisk completion --install` and `--output <path>` are mutually exclusive. Combining them exits with status 2 before writing files. Use `--install` for the standard shell location, or `--output` for a custom file.
 
 Shell completion for `flisk resource --type` includes the `inference` preset and `sdk` registration.
 It also suggests supported values for `completion --shell`, `doctor --scope`, and `create --runtime` and `--starter`.

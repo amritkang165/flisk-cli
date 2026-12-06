@@ -4,7 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureExit } from "../../test-support/doubles.js";
-import { createTempProject, parseEnvelope, runCommandInProcess } from "../../test-support/index.js";
+import {
+  createTempProject,
+  parseEnvelope,
+  runCommandInProcess,
+  runFlisk,
+} from "../../test-support/index.js";
 import {
   buildBoard,
   buildKit,
@@ -68,6 +73,7 @@ const fullDist: DistributionFile = {
 };
 
 const originalCwd = process.cwd();
+
 let logs: string[] = [];
 let warns: string[] = [];
 let errors: string[] = [];
@@ -99,6 +105,14 @@ async function runDistribute(root: string, args: string[]): Promise<string> {
 }
 
 describe("distribute board", () => {
+  it("shows text and JSON board examples in CLI help", () => {
+    const result = runFlisk(["distribute", "board", "--help"], { cwd: project() });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^Examples:$/m);
+    expect(result.stdout).toMatch(/^ {2}flisk distribute board$/m);
+    expect(result.stdout).toContain("flisk distribute board --json");
+  });
+
   it("fills cells from service.json and says what is missing without distribution.json", () => {
     const root = project();
     const board = buildBoard(discoverResourcesFromRoot(root), null);
@@ -377,6 +391,7 @@ describe("distribute kit", () => {
     expect(envelope.schemaVersion).toBe(1);
     expect(envelope.data.schemaVersion).toBeUndefined();
     expect(envelope.data.resource).toBe("helper");
+    expect(envelope.data.outDir).toBe("distribution/helper");
     expect(envelope.data.didExist).toBe(false);
     expect(envelope.data.writtenFiles).toEqual(
       expect.arrayContaining([
@@ -487,6 +502,78 @@ describe("distribute kit", () => {
 });
 
 describe("distribute status", () => {
+  it.each([false, true].flatMap((json) => [false, true].map((dryRun) => ({ json, dryRun }))))(
+    "rejects empty initialization (JSON: $json, dry run: $dryRun) without creating a file",
+    async ({ json, dryRun }) => {
+      const root = createTempProject({ resources: {} });
+      const { distributeCommand } = await import("../distribute.js");
+      const result = await runCommandInProcess(
+        distributeCommand,
+        ["status", "--init", ...(json ? ["--json"] : []), ...(dryRun ? ["--dry-run"] : [])],
+        root,
+      );
+      expect(result.status).toBe(1);
+      expect(fs.existsSync(path.join(root, "distribution.json"))).toBe(false);
+      if (json) {
+        expect(parseEnvelope(result.stdout).errors[0]).toMatchObject({
+          code: "NO_RESOURCES",
+          message: "No resources to distribute.",
+          suggestions: [expect.stringContaining("flisk resource <name>")],
+        });
+      } else {
+        expect(result.stderr).toContain("No resources to distribute.");
+        expect(result.stderr).toContain("flisk resource <name>");
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "preserves a populated file when an empty reset fails (JSON: %s)",
+    async (json) => {
+      const root = createTempProject({ resources: {} });
+      const file = path.join(root, "distribution.json");
+      const before = JSON.stringify(fullDist);
+      fs.writeFileSync(file, before);
+      const { distributeCommand } = await import("../distribute.js");
+      const result = await runCommandInProcess(
+        distributeCommand,
+        ["status", "--init", "--reset", ...(json ? ["--json"] : [])],
+        root,
+      );
+      expect(result.status).toBe(1);
+      expect(fs.readFileSync(file, "utf-8")).toBe(before);
+    },
+  );
+
+  it.each([false, true])(
+    "rejects a merge that would still contain no apps (JSON: %s)",
+    async (json) => {
+      const root = createTempProject({ resources: {} });
+      const file = path.join(root, "distribution.json");
+      const before = JSON.stringify({ schemaVersion: 1, apps: {} });
+      fs.writeFileSync(file, before);
+      const { distributeCommand } = await import("../distribute.js");
+      const result = await runCommandInProcess(
+        distributeCommand,
+        ["status", "--init", "--merge", ...(json ? ["--json"] : [])],
+        root,
+      );
+      expect(result.status).toBe(1);
+      expect(fs.readFileSync(file, "utf-8")).toBe(before);
+    },
+  );
+
+  it.each(["--merge", "--force"])(
+    "keeps existing apps with %s when no resources are discovered",
+    async (flag) => {
+      const root = createTempProject({ resources: {} });
+      const file = path.join(root, "distribution.json");
+      fs.writeFileSync(file, JSON.stringify(fullDist));
+      await runDistribute(root, ["status", "--init", flag]);
+      expect(readDistributionFile(root)).toEqual(fullDist);
+    },
+  );
+
   it("prints the channel grid with icons", () => {
     const grid = buildStatusGrid(fullDist);
     expect(grid.apps).toEqual(["helper"]);

@@ -20,6 +20,7 @@ import { clearDiscoveryCache } from "../utils/discovery-context.js";
 import { chooseResourcePath, isPathDiscovered, readDiscoveryPaths, } from "../utils/discovery-paths.js";
 import { errorFactories, FliskError, getErrorMessage, requireProjectRoot, runCommand, } from "../utils/errors.js";
 import { showCommandHeader } from "../utils/formatting.js";
+import { CATCH_ALL_BASE_PATH, frontendRoute, frontendRouteOfConfig, frontendsOnRoute, manifestLocation, normalizeBasePath, otherFrontends, suggestFreeBasePath, } from "../utils/frontend-routes.js";
 import { createInfraServiceJson, defaultFrameworkOfType, frameworksOfType, INFRA_PRESETS, infraFrameworkFor, isInfraFramework, isInfraResourceType, isPresetResourceType, replacementForRemovedType, } from "../utils/infra-presets.js";
 import { runJsonCommand } from "../utils/json-command.js";
 import { isPortListening } from "../utils/native-runtime.js";
@@ -34,7 +35,7 @@ import { applyLocalScaffold, isLocalScaffoldType, LOCAL_SCAFFOLD_TYPE_LIST, loca
 import { ResourceFilePlan } from "../utils/resource-plan.js";
 import { findPortOwner, reserveResourcePort, resourcePortReservation, } from "../utils/resource-port-reservation.js";
 import { BASE_PATH_PATTERN, healthCheckPathOf, isHealthCheckDisabled, SERVICE_MANIFEST_SCHEMA_URL, SERVICE_MANIFEST_SCHEMA_VERSION, } from "../utils/service-manifest.js";
-import { discoverResources } from "../utils/services.js";
+import { discoverResources, discoverServiceManifestPaths } from "../utils/services.js";
 import { suggestClosest } from "../utils/suggestions.js";
 import { trimChars, trimEndChars, trimStartChars } from "../utils/trim-chars.js";
 import { createKebabCaseValidator, isPathSafe, validateResourceName, validateStackName, } from "../utils/validation.js";
@@ -141,9 +142,18 @@ export function assertInfraPresetOptions(framework, options) {
     if (options.port !== undefined) {
         throw new FliskError(`--port cannot be used with --framework ${framework}: the image listens on ${INFRA_PRESETS[framework].port}.`, ["Drop --port; other services reach it on the Docker network by its name"]);
     }
-    if (options.image !== undefined && !/^[A-Za-z0-9._/:@-]+$/.test(options.image)) {
+    assertResourceImage(options.image);
+}
+// Docker repository paths are lowercase. Registry hosts and tags may contain uppercase letters.
+const IMAGE_PATH_COMPONENT = "[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*";
+const REGISTRY_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
+const IMAGE_REGISTRY = `(?:${REGISTRY_LABEL}(?:\\.${REGISTRY_LABEL})*|\\[[A-Fa-f0-9:]+\\])(?::[0-9]+)?`;
+const IMAGE_REFERENCE = new RegExp(`^(?:${IMAGE_REGISTRY}/)?${IMAGE_PATH_COMPONENT}(?:/${IMAGE_PATH_COMPONENT})*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(?:@[A-Za-z][A-Za-z0-9]*(?:[+._-][A-Za-z][A-Za-z0-9]*)*:[A-Fa-f0-9]{32,})?$`);
+function assertResourceImage(image) {
+    // A terminal newline can satisfy JavaScript's $ anchor.
+    if (image !== undefined && (image.trim() !== image || !IMAGE_REFERENCE.test(image))) {
         throw new FliskError("--image must be an image reference such as ghcr.io/acme/app:1.0.", [
-            "Pass one image reference without spaces or line breaks",
+            "Use a lowercase repository name and provide a tag or digest only when it is complete",
         ]);
     }
 }
@@ -202,13 +212,36 @@ export function resolveBasePath(value) {
     if (value === undefined || value === "")
         return undefined;
     const basePath = value.startsWith("/") ? value : `/${value}`;
+    // `/shop/` and `/shop` are one route, so only the one form is stored (#272).
     if (isValidBasePath(basePath))
-        return basePath;
+        return normalizeBasePath(basePath);
     const suggestion = suggestBasePath(value);
     throw new FliskError(`--base-path must be a path such as /storefront (lower-case letters, digits, "-" and "/"), not ${JSON.stringify(value)}.`, [
         `Try --base-path ${suggestion}`,
         "Or leave --base-path out to use the service name as the default route (such as /web)",
     ]);
+}
+/**
+ * A frontend's route must be its own (#272). Refuses a base path another frontend already serves, naming it and suggesting a
+ * free one. `/` is the catch-all and is allowed for one frontend; next to other frontends it prints a warning that states
+ * the precedence. The resource being registered again is not its own conflict.
+ */
+function assertBasePathAvailable(projectRoot, basePath, name, selfPath, resources) {
+    const [taken] = frontendsOnRoute(basePath, resources, selfPath);
+    if (taken) {
+        throw new FliskError(`--base-path ${basePath} is already used by ${taken.name} (${manifestLocation(projectRoot, taken)}).`, [
+            `Try --base-path ${suggestFreeBasePath(basePath, name, resources)}`,
+            "Or change the base path of the other frontend first",
+        ]);
+    }
+    const others = otherFrontends(resources, selfPath);
+    const catchAllOwner = others.find((other) => frontendRoute(other) === CATCH_ALL_BASE_PATH);
+    if (basePath === CATCH_ALL_BASE_PATH && others.length > 0) {
+        console.warn(chalk.yellow(`⚠  --base-path / is the catch-all: ${name} serves every path not taken by another route. A longer base path wins, so the other frontends keep their own routes, but a mistyped URL lands on ${name}.`));
+    }
+    else if (basePath !== CATCH_ALL_BASE_PATH && catchAllOwner) {
+        console.warn(chalk.yellow(`⚠  ${catchAllOwner.name} is the catch-all on /: it serves every path not taken by another route. ${name} on ${basePath} wins for its own paths (a longer base path wins), but a mistyped URL lands on ${catchAllOwner.name}.`));
+    }
 }
 function assertExistingFrontendBasePath(existingBasePath, existingServiceJsonPath) {
     if (existingBasePath === undefined)
@@ -482,6 +515,9 @@ export function createPackageJson(name, type, frameworkId, prismaEnabled = false
             typecheck: "tsc -p tsconfig.test.json --noEmit",
             lint: "biome check .",
             "lint:fix": "biome check . --write",
+            ...(drizzleEnabled
+                ? { "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate" }
+                : {}),
         },
         dependencies: {
             ...(isFrontend ? {} : (backendFramework?.dependencies ?? { hono: "^4.0.0" })),
@@ -792,6 +828,7 @@ function backendInventory(language) {
     const all = listBackendFrameworks(language);
     return language === undefined ? all : all.filter((framework) => framework.compatible);
 }
+const DEFAULT_RESOURCE_TYPE = "backend";
 /**
  * Prints the framework inventory for the requested resource type.
  *
@@ -800,8 +837,8 @@ function backendInventory(language) {
  */
 function printFrameworkInventory(options, isTypeExplicit) {
     const listing = frameworkListing(options);
-    if (!isTypeExplicit && listing.type === "backend") {
-        console.error("Listing backend frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.");
+    if (!isTypeExplicit && listing.type === DEFAULT_RESOURCE_TYPE) {
+        console.error(`Listing ${DEFAULT_RESOURCE_TYPE} frameworks (the default). Other types: --type frontend|database|queue|storage|mail|payment.`);
     }
     if (listing.type === "frontend") {
         printFrontendFrameworks();
@@ -859,14 +896,15 @@ export function infraFrameworkListing(type) {
 }
 /** Which framework inventory `--frameworks` lists, and for a backend the language it is judged against. */
 function frameworkListing(options) {
-    const resourceType = parseResourceType(options.type ?? "backend");
+    const requestedType = options.type ?? DEFAULT_RESOURCE_TYPE;
+    const resourceType = parseResourceType(requestedType);
     if (isInfraResourceType(resourceType)) {
         return { type: resourceType };
     }
     if (resourceType !== "frontend" && resourceType !== "backend") {
-        throw new FliskError(`No frameworks are registered for --type ${resourceType}.`, [
+        throw new FliskError(`No frameworks are registered for --type ${requestedType}.`, [
             `Use --type ${["frontend", "backend", "database", ...Object.keys(PRESET_RESOURCE_TYPES)].join(", ").replace(/, ([^,]+)$/, " or $1")} to list frameworks`,
-            "Omit --type to list the frontend frameworks",
+            `Omit --type to list the ${DEFAULT_RESOURCE_TYPE} frameworks`,
         ]);
     }
     // `--language` belongs to backends only, so the resource command rejects it for every other type.
@@ -986,8 +1024,8 @@ export function resourceNoInputError(cause, typed, prompt = "stack") {
 export const resourceCommand = addResourceListHint(addYesOption(new Command("resource")))
     .description("Create a new resource (service) from scratch, or register an existing one")
     .argument("[name]", "Resource name (kebab-case)")
-    .option("-t, --type <type>", "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk", "backend")
-    .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, minio, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq")
+    .option("-t, --type <type>", "Resource type: backend, frontend, worker, mcp, agent, inference, bring-your-own, database, queue, storage, mail, payment, sdk (register an existing package with a service.json)", DEFAULT_RESOURCE_TYPE)
+    .option("--framework <id>", "Framework: frontend react (default), vue, svelte, preact, lit, solid, qwik, vanilla, tanstack-router, next; backend hono (default), express, elysia, fastify, nestjs, koa, h3 (list them with --frameworks); database postgres (default, the shared Flisk Postgres), redis, qdrant, mlflow, mysql, mongodb, clickhouse; queue nats (default), rabbitmq; storage minio (default); mail mailpit (default); payment stripe-mock (default)")
     .option("--frameworks", "List registered frameworks for the resource type and exit (--type frontend, --type backend, --type database, --type queue, --type storage, --type mail, --type payment)")
     .option("--language <id>", "Backend language: bun (default), python, go, rust, node")
     .option("-s, --stack <stack>", `Stack to assign resource to (default: "${DEFAULT_STACK_NAME}" for a new project)`)
@@ -1389,8 +1427,8 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             ]);
         }
         if (resourceType === "sdk" && !hasServiceJson) {
-            throw new FliskError(`No service.json in ${finalResourcePath}`, [
-                'Add one with "appType": "sdk", then run this again to register it',
+            throw new FliskError(`--type sdk registers an existing package. Add a service.json in ${finalResourcePath} first.`, [
+                'Create the package and give its service.json an "appType" of "sdk", then run this command again',
             ]);
         }
         const shouldRegisterExisting = options.registerExisting ||
@@ -1404,6 +1442,35 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         const sameName = allResources.find((existing) => existing.name === resourceName && resolve(existing.path) !== fullPath);
         if (sameName) {
             throw new FliskError(`A resource named "${resourceName}" already exists at ${relative(projectRoot, resolve(sameName.path))}.`, ["Pick another name, or remove or rename the existing resource first"]);
+        }
+        // The route this frontend takes on the shared router must be its own (#272). It is read from the manifest that will be
+        // written: a frontend with a `command` runs as a local process and takes none, and one without an explicit basePath
+        // serves `/<name>`. The same function decides it again from the fresh manifest after the confirmation prompt.
+        const registersExistingManifest = shouldRegisterExisting && hasServiceJson;
+        const routeOfManifest = (manifest) => resourceType === "frontend" ? frontendRouteOfConfig(manifest, resourceName) : undefined;
+        let sharedRoute;
+        if (registersExistingManifest) {
+            const current = suppliedExistingManifest?.path === resolve(fullPath, SERVICE_JSON)
+                ? suppliedExistingManifest.config
+                : readExistingManifest(projectRoot, finalResourcePath)?.config;
+            if (current) {
+                const { basePath: _current, ...withoutBasePath } = current;
+                sharedRoute = routeOfManifest({
+                    ...(options.basePath !== undefined ? withoutBasePath : current),
+                    appName: resourceName,
+                    appType: effectiveManifestType(current) || earlyAppType,
+                    ...(options.basePath !== undefined && basePath !== undefined && { basePath }),
+                });
+            }
+        }
+        else if (earlyAppType === "frontend" && !options.local) {
+            sharedRoute = routeOfManifest({
+                appType: "frontend",
+                ...(basePath !== undefined && { basePath }),
+            });
+        }
+        if (sharedRoute !== undefined) {
+            assertBasePathAvailable(projectRoot, sharedRoute, resourceName, fullPath, allResources);
         }
         // Re-registering a resource sees its own port in `allResources`, which would move it to the next free port on every
         // run (#4183). Keep the port already in its service.json unless --port explicitly asks for a different one.
@@ -1732,6 +1799,15 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
             updatedServiceJson = buildRegisteredServiceJson(fresh);
             registrationUnchanged = isDeepStrictEqual(fresh, updatedServiceJson);
         }
+        // Another command may have claimed the route while the prompt was open. Recheck against fresh discovery, from the route
+        // of the manifest about to be written; this narrows the window but is not atomic with the manifest write.
+        if (!(options.dryRun || assumeYes || (hasAllInputs && !process.stdin.isTTY))) {
+            const finalRoute = updatedServiceJson ? routeOfManifest(updatedServiceJson) : sharedRoute;
+            if (finalRoute !== undefined) {
+                clearDiscoveryCache();
+                assertBasePathAvailable(projectRoot, finalRoute, resourceName, fullPath, discoverResources());
+            }
+        }
         const plan = new ResourceFilePlan();
         const preview = () => {
             const { files, directories } = plan.preview(projectRoot);
@@ -1817,6 +1893,7 @@ export const resourceCommand = addResourceListHint(addYesOption(new Command("res
         }
         // Handle bring-your-own type
         if (resourceType === BRING_YOUR_OWN_TYPE) {
+            assertResourceImage(options.image);
             if (!options.dryRun)
                 console.log(chalk.blue("\n📁 Creating bring-your-own resource..."));
             // Parse port option
@@ -1937,6 +2014,9 @@ This file contains the resource configuration for Flisk.
         const packageJson = createPackageJson(resourceName, resourceType, scaffoldFrameworkId, prismaEnabled, agentConfig, drizzleEnabled, scaffoldProjectName(projectRoot));
         if (prismaEnabled && resourceType === "backend") {
             serviceJson.dependsOn = [`${resourceName}-migrator`];
+        }
+        else if (drizzleEnabled && !options.local) {
+            serviceJson.dependsOn = ["postgres"];
         }
         // A frontend is wired to the first backend already in its stack, so its starter can call that API out of the box.
         const frontendBackendName = resourceType === "frontend"
@@ -2112,9 +2192,11 @@ This file contains the resource configuration for Flisk.
                 ? FRONTEND_SERVICE_GITIGNORE
                 : resourceType === "worker" || resourceType === "mcp"
                     ? TYPESCRIPT_SERVICE_GITIGNORE
-                    : []);
+                    : resourceType === "agent" && !options.local
+                        ? [".agent-state/"]
+                        : []);
         if (serviceGitignore.length > 0 && !isExistingResource) {
-            const patterns = serviceGitignore.map((pattern) => pattern.replaceAll("${name}", resourceName));
+            const patterns = serviceGitignore.map((pattern) => pattern.replaceAll(/\$\{name\}/g, resourceName));
             tasks.push({
                 type: "text",
                 filename: ".gitignore",
@@ -2261,7 +2343,11 @@ This file contains the resource configuration for Flisk.
                 `so ${pathAdjustedFrom} would never be started by \`flisk up\`.`));
             console.log(chalk.gray("   Use --path to choose another folder."));
         }
-        else if (!isPathDiscovered(projectRoot, finalResourcePath, discoveryPaths)) {
+        else if (options.local
+            ? // A --local resource runs as a local process that `flisk up` finds by walking the project for
+                // service.json, so ask that same walk rather than matching discovery.paths (#114).
+                !discoverServiceManifestPaths(projectRoot).some((manifestPath) => resolve(manifestPath) === resolve(fullPath, "service.json"))
+            : !isPathDiscovered(projectRoot, finalResourcePath, discoveryPaths)) {
             console.log(chalk.yellow(`\n⚠️  ${finalResourcePath} is outside discovery.paths ${JSON.stringify(discoveryPaths)}, ` +
                 "so `flisk up` will not start this resource."));
             console.log(chalk.gray("   Add a matching pattern to discovery.paths in .flisk/project.json and run `flisk config regenerate`."));
@@ -2290,6 +2376,10 @@ This file contains the resource configuration for Flisk.
         console.log(chalk.gray(`  ${installHint}`));
         if (!needsLocalScaffold)
             console.log(chalk.gray(`  flisk up ${stackName}`));
+        if (drizzleEnabled) {
+            console.log(chalk.gray("  Define tables in src/schema.ts, then run `bun run db:generate`."));
+            console.log(chalk.gray("  Once PostgreSQL is reachable, set DATABASE_URL and run `bun run db:migrate` from this resource directory."));
+        }
         return report("created");
     };
     // Which platform services a project starts follows its resources (#2963), so a new resource can change the generated

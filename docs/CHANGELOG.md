@@ -4,8 +4,14 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 
 ## Unreleased
 
+- `flisk project --config-file` reports malformed or invalid input as `CONFIG_INVALID` with the source filename and saves no new project files before validation. Valid legacy phase settings are normalized and extra input fields are retained (#299, #300).
+
+- Use forward slashes in service manifest and Dockerfile paths reported by configuration diagnostics on Windows.
 - `flisk config regenerate` no longer silently overwrites git-tracked files under `shared-platform-engineering/docker-templates/` that differ from the engine copy: it leaves them untouched and prints `kept <path> (differs from the engine copy; use --force to update)`, adds `--force` to update tracked runtime assets explicitly, reports per-file `Created`/`Updated`/`kept` runtime asset lines instead of a blanket `Copied ... → project root`, and lists runtime asset changes in `--dry-run` and `--json` (`data.runtimeAssets`) (#354).
+- A native `flisk up --dry-run` leaves the user project registry untouched.
 - Synced `docs/assets/ecosystem.svg` and the `README.md` ecosystem alt text with the live CLI registries (91 building blocks: 5 languages, 10 web frameworks, 10 API frameworks, 13 resource types including `storage`/`mail`/`payment`, 11 data and AI services including `MySQL`/`MongoDB`/`ClickHouse`, 25 MCP tools including `wait`/`tool_add`, and 17 starter projects) and added `scripts/docs/ecosystem.mjs` (`--check` wired into `tests/e2e/static/skills-and-docs.sh`) plus unit tests (#268).
+
+- `flisk status`, `flisk stacks`, and `flisk resources` now report a malformed project.json as `CONFIG_INVALID` instead of showing results based on fallback settings (#288). `flisk project --check` also checks the manifest before reporting that generated configuration is valid. `flisk config verify` and `flisk up --dry-run` report the same configuration error before verifying files or selecting a runtime.
 
 ## 1.4.79 (2026-12-04)
 

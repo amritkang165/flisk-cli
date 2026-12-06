@@ -15,7 +15,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ProjectConfig, RepoConfig } from "../types/index.js";
 import { PROJECT_JSON } from "../utils/constants.js";
-import { ConfigInvalidError, FliskError, NotInProjectError } from "../utils/errors.js";
+import { ConfigInvalidError, NotInProjectError } from "../utils/errors.js";
 
 /**
  * Type guard to validate if an unknown value is a valid ProjectConfig.
@@ -332,9 +332,6 @@ const PROJECT_JSON_DISPLAY = `.flisk/${PROJECT_JSON}`;
 export function readProjectConfig(projectRoot: string): ProjectConfig {
   const projectJsonPath = path.join(projectRoot, ".flisk", PROJECT_JSON);
 
-  // A project.json that exists but cannot be read or parsed stays a plain Error: `flisk config verify --json` documents
-  // it as a structured INTERNAL error with exit code 2 (docs/reference/machine-readable-cli.md). A field with the
-  // wrong type is the user's own file, so it is a FliskError that names the field and exits 1.
   let jsonContent: string;
   try {
     jsonContent = fs.readFileSync(projectJsonPath, "utf-8");
@@ -346,7 +343,7 @@ export function readProjectConfig(projectRoot: string): ProjectConfig {
       );
     }
     const reason = error instanceof Error ? error.message : String(error);
-    throw new FliskError(`Could not read project.json at ${projectJsonPath}: ${reason}`, [
+    throw new ConfigInvalidError(`Could not read project.json at ${projectJsonPath}: ${reason}`, [
       "Check that the file exists and that you can read it",
       "Run `flisk doctor` to check the project",
     ]);
@@ -357,30 +354,37 @@ export function readProjectConfig(projectRoot: string): ProjectConfig {
     parsed = JSON.parse(jsonContent);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new FliskError(`Could not parse project.json at ${projectJsonPath}: ${reason}`, [
+    throw new ConfigInvalidError(`Could not parse project.json at ${projectJsonPath}: ${reason}`, [
       "Fix the JSON syntax in the file, or restore it from git",
       "Run `flisk project --yes` to create a fresh one",
     ]);
   }
 
-  const normalized = normalizeProjectConfig(parsed);
+  return validateProjectConfig(parsed, PROJECT_JSON_DISPLAY);
+}
+
+/** Normalize a parsed project configuration and identify its source in diagnostics. */
+export function validateProjectConfig(
+  value: unknown,
+  displayPath: string,
+  retry = "'flisk config verify'",
+): ProjectConfig {
+  const normalized = normalizeProjectConfig(value);
   if (!normalized.ok) {
     if (normalized.problems.length === 1) {
       const { field, expected, got } = normalized.problem;
-      const name = field ? `${PROJECT_JSON_DISPLAY}.${field}` : PROJECT_JSON_DISPLAY;
+      const name = field ? `${displayPath}.${field}` : displayPath;
       throw new ConfigInvalidError(`${name}: expected ${expected}, got ${describeJsonValue(got)}`, [
-        `Fix ${name}, then run 'flisk config verify'`,
+        `Fix ${name}, then run ${retry}`,
       ]);
     }
 
     const lines = normalized.problems.map(({ field, expected, got }) => {
-      const name = field ? `${PROJECT_JSON_DISPLAY}.${field}` : PROJECT_JSON_DISPLAY;
+      const name = field ? `${displayPath}.${field}` : displayPath;
       return `  - ${name}: expected ${expected}, got ${describeJsonValue(got)}`;
     });
-    const message = `${PROJECT_JSON_DISPLAY} has ${normalized.problems.length} errors:\n${lines.join("\n")}`;
-    const suggestions = [
-      `Fix the reported fields in ${PROJECT_JSON_DISPLAY}, then run 'flisk config verify'`,
-    ];
+    const message = `${displayPath} has ${normalized.problems.length} errors:\n${lines.join("\n")}`;
+    const suggestions = [`Fix the reported fields in ${displayPath}, then run ${retry}`];
     throw new ConfigInvalidError(message, suggestions);
   }
 

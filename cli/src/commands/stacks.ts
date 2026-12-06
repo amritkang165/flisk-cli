@@ -8,6 +8,7 @@ import { errorFactories, FliskError, runCommand } from "../utils/errors.js";
 import { formatCount, showDetail, showEmptyState, showStep } from "../utils/formatting.js";
 import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
 import { findProjectRoot } from "../utils/paths.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { addProjectOption } from "../utils/project-resolution.js";
 import { skippedServiceFiles, stackExists } from "../utils/services.js";
 
@@ -28,10 +29,12 @@ export const stacksCommand = addProjectOption(
   )
   .action(async (stackArg: string | undefined, options) => {
     const action = async (): Promise<void> => {
-      if (options.json && !findProjectRoot()) {
+      const projectRoot = findProjectRoot();
+      if (options.json && !projectRoot) {
         writeMachineError(errorFactories.notInProject());
       }
 
+      readProjectJson(projectRoot, { rejectInvalid: true });
       const discovery = createDiscoveryContext();
       const verbose = options.verbose || stacksCommand.parent?.opts().verbose === true;
       if (typeof stackArg === "string" && typeof options.stack === "string") {

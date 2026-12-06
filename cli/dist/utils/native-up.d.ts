@@ -34,6 +34,11 @@ export interface NativeUpInput {
     dependencies: string[];
     stackName?: string;
     only?: string[];
+    profiles?: string[];
+    skipped?: Array<{
+        name: string;
+        profiles: string[];
+    }>;
     /** The env file of the run (`--env-file`), else the project .env when it exists. */
     envFilePath?: string;
     dryRun?: boolean;

@@ -1,17 +1,13 @@
-<div align="center">
+<div align="center"><a id="readme-top"></a>
 
-Flisk is MIT-licensed; see [LICENSE](LICENSE). The [license boundary](docs/project/GOVERNANCE.md#license-boundary-and-donation-scope) says which code is MIT and which is downloaded with a key.
-
-Project governance: [GOVERNANCE.md](docs/project/GOVERNANCE.md), [MAINTAINERS.md](docs/project/MAINTAINERS.md), [ADOPTERS.md](docs/project/ADOPTERS.md), [TRUST.md](docs/project/TRUST.md) (due diligence).
-
-<img src="https://raw.githubusercontent.com/flisk-sh/.github/main/profile/header-flisk.svg" alt="Flisk: your whole stack, running locally with one command." width="100%">
+<img src="docs/images/banner.png" alt="Flisk: your whole stack, running locally with one command." width="100%">
 
 # Flisk: local development for multi-service apps, started with one command
 
 [![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FqMu5Xn8Kaq%3Fwith_counts%3Dtrue&query=%24%5B%27approximate_presence_count%27%2C%27approximate_member_count%27%5D&label=Discord&suffix=%20(online%2C%20total)&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/qMu5Xn8Kaq)
-[![npm version](https://img.shields.io/npm/v/@flisk-sh/flisk.svg?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![npm weekly downloads](https://img.shields.io/npm/dw/@flisk-sh/flisk?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![GitHub stars](https://img.shields.io/github/stars/flisk-sh/flisk-cli?style=flat&logo=github)](https://github.com/flisk-sh/flisk-cli) [![README score](https://readme.flisk.si/badge/flisk-sh/flisk-cli.svg)](https://readme.flisk.si/flisk-sh/flisk-cli) [![AI search score](https://citable.flisk.si/badge/flisk.sh.svg)](https://citable.flisk.si/flisk.sh) [![Help us explore more](https://img.shields.io/badge/help_us-explore_more-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/flisk-sh)
+[![npm version](https://img.shields.io/npm/v/@flisk-sh/flisk.svg?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![npm weekly downloads](https://img.shields.io/npm/dw/@flisk-sh/flisk?style=flat&color=blue)](https://www.npmjs.com/package/@flisk-sh/flisk) [![GitHub stars](https://img.shields.io/github/stars/flisk-sh/flisk-cli?style=flat&logo=github)](https://github.com/flisk-sh/flisk-cli) [![README score](https://readme.flisk.si/badge/flisk-sh/flisk-cli.svg)](https://readme.flisk.si/flisk-sh/flisk-cli) [![Help us explore more](https://img.shields.io/badge/help_us-explore_more-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/flisk-sh)
 
-<sub>MIT · no telemetry · [releases signed with Sigstore, and how to check one](docs/security.md#releases) · [what Flisk does not do](docs/scope.md) · [security notes](docs/security.md) · [support terms](.github/SUPPORT.md) · [maintainers](docs/project/MAINTAINERS.md) · [due diligence](docs/project/TRUST.md)</sub>
+<sub>MIT ([license boundary](docs/project/GOVERNANCE.md#license-boundary-and-donation-scope)) · no telemetry · [releases signed with Sigstore, and how to check one](docs/security.md#releases) · [what Flisk does not do](docs/scope.md) · [security notes](docs/security.md) · [support terms](.github/SUPPORT.md) · [governance](docs/project/GOVERNANCE.md) · [maintainers](docs/project/MAINTAINERS.md) · [adopters](docs/project/ADOPTERS.md) · [due diligence](docs/project/TRUST.md)</sub>
 
 **[What is Flisk?](#what-is-flisk) · [Key features](#key-features) · [Quick start](#quick-start) · [Commands](#commands) · [Configuration](#configuration) · [With your AI agent](#use-flisk-with-your-ai-agent) · [FAQ](#faq) · [Docs](#docs)**
 
@@ -38,6 +34,37 @@ npx @flisk-sh/flisk@latest demo
 With Docker running and Tilt installed, that starts the full restaurant demo: six services, Postgres, one gateway and live reload. Without them (or on native Windows), it starts a small menu app as two local processes in about a second and opens it in your browser. You should see the menu at `http://localhost:3000`, with its API answering at `http://localhost:4000/api/menu`. `flisk down` in the demo folder stops either one.
 
 On Windows, the full app runs in Ubuntu on WSL2: follow [Start here on Windows](docs/start-here-on-windows.md).
+
+Prefer to install it once? Run `npm install -g @flisk-sh/flisk`, then use `flisk` instead of `npx @flisk-sh/flisk@latest`.
+
+<details>
+<summary><kbd>Table of contents</kbd></summary>
+
+- [What is Flisk?](#what-is-flisk)
+- [See it run](#see-it-run)
+- [Key features](#key-features)
+- [Use Flisk with your AI agent](#use-flisk-with-your-ai-agent)
+- [Prerequisites](#prerequisites-install-once)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+  - [Pick how to start](#pick-how-to-start)
+  - [Verify it works](#verify-it-works)
+  - [What Flisk writes for you](#what-flisk-writes-for-you)
+- [Commands](#commands)
+- [Configuration](#configuration)
+- [How Flisk works](#how-flisk-works)
+- [Why Flisk CLI?](#why-flisk-cli)
+- [Examples](#examples)
+- [When not to use Flisk](#when-not-to-use-flisk)
+- [Requirements and support](#requirements-and-support)
+- [Roadmap](#roadmap)
+- [License matrix](#license-matrix)
+- [FAQ](#faq)
+- [Docs](#docs)
+- [Community](#community)
+- [Contributing and license](#contributing-and-license)
+
+</details>
 
 Want to choose your own stack? Answer a few questions with the arrow keys and Enter, and Flisk writes a project that runs:
 
@@ -102,6 +129,26 @@ flisk up
 
 **Rather ask your AI helper?** It runs these commands for you: [copy a prompt](#use-flisk-with-your-ai-agent). **Never written code?** [Start here](docs/start/first-time.md), step by step · [Words you'll see](docs/start/words.md)
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
+## See it run
+
+Three real captures from `flisk` 1.4.79, run without Docker so anyone can repeat them. The demo page is `http://localhost:3000`; the outputs are copied from the terminal.
+
+### 1. Start
+
+![One command, no Docker needed: flisk demo starts two local processes and prints their URLs](docs/images/feature-1.png)
+
+### 2. Check
+
+![flisk status and flisk doctor report two healthy services and a passing doctor run](docs/images/feature-2.png)
+
+### 3. Hand it to your agent
+
+![flisk mcp serves 25 tools over stdio](docs/images/feature-3.png)
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Key features
 
 - **One `service.json` per service.** Flisk generates the Dockerfile, the Compose entry, the Traefik routes, the health check and the Tiltfile from it. You do not hand-write a `docker-compose.yml` or `nginx.conf`.
@@ -115,11 +162,29 @@ flisk up
 - **Quick to start.** With warm image layers, a one-backend stack is healthy in 12.8 to 13.8 seconds ([timing notes](docs/benchmarks/quickstart-timing.md)). An 8-service stack settles in 32 to 42 seconds warm and about 4.5 minutes on its first cold build ([benchmark](docs/benchmarks/results/tdk-up-warm-start-2026-10-11/summary.md)).
 - **Free core.** The CLI is MIT and needs no key to run `flisk up`; Premium extras are optional ([license matrix](#license-matrix)).
 
+> [!IMPORTANT]
+>
+> **Star us** to get every release as it ships ⭐️
+
+[![Star flisk-cli on GitHub](docs/images/star.png)](https://github.com/flisk-sh/flisk-cli/stargazers)
+
+<details>
+  <summary><kbd>Star History</kbd></summary>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=flisk-sh%2Fflisk-cli&theme=dark&type=Date">
+    <img width="100%" src="https://api.star-history.com/svg?repos=flisk-sh%2Fflisk-cli&type=Date">
+  </picture>
+</details>
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Is Flisk right for your team?
 
 <!-- fit · generated by scripts/docs/fit.mjs; edit the generator, not this section -->
 Not sure Flisk fits? [Answer three questions](docs/fit/node-compose-5-plus.md) for a plain-English score and the reasons behind it, or use the [calculator on flisk.sh](https://flisk.sh/fit/).
 <!-- /fit -->
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Trusted by
 
@@ -128,6 +193,8 @@ Not sure Flisk fits? [Answer three questions](docs/fit/node-compose-5-plus.md) f
 </table>
 
 <p align="center"><sub>Teams that run <code>flisk up</code> on their own code, listed with their consent. <a href="docs/project/ADOPTERS.md">See all adopters</a> or <a href="https://github.com/flisk-sh/flisk-cli/issues/new?template=we-use-flisk.yml">add yours</a>.</sub></p>
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Use Flisk with your AI agent
 
@@ -227,6 +294,8 @@ flisk up shop
 
 Agents get durable checkpoint volumes that survive `flisk down`, sticky session routing via `x-session-id`, graceful SIGTERM drain during hot reloads, a Docker health check on `/health`, and application-level readiness checks on `/ready`. See the [AI agents guide](docs/agents/ai-agents.md) and [honest comparison with agent frameworks](docs/compare-honest.md#ai-agent-frameworks-and-workflow-engines-libfx-langgraph-mastra-vercel-workflows-temporal).
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Prerequisites (install once)
 
 | Tool | Version | Install | Needed for |
@@ -238,6 +307,9 @@ Agents get durable checkpoint volumes that survive `flisk down`, sticky session 
 | **Bun** | 1.2+ | macOS/Linux: `curl -fsSL https://bun.sh/install \| bash`. Windows PowerShell: `powershell -c "irm bun.sh/install.ps1 \| iex"` | Bun install (`bun add -g @flisk-sh/flisk`), or generated JavaScript services |
 
 > **Two ways to run.** A project whose services each declare a `command` runs them as local processes: you need only Flisk and your app's runtime ([simplest path](docs/start/simplest.md)). A database, one gateway URL for every service, or the same container you deploy need [Docker](docs/start/words.md#docker) and Tilt. `flisk doctor` checks only what your project uses.
+
+<details>
+<summary><b>Set up your machine: macOS, Ubuntu, Windows (WSL2) or Omarchy</b></summary>
 
 Set up your machine. Pick your system:
 
@@ -272,6 +344,10 @@ flisk doctor
 </table>
 <!-- /tabs:setup -->
 
+</details>
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Installation
 
 Install the CLI with npm, with Bun, as a prebuilt binary that needs no Node.js or Bun, or run it from its container image:
@@ -300,6 +376,8 @@ Update later with `flisk upgrade` (or its alias `flisk update`), or `npm install
 > [`@flisk-sh/flisk`](https://www.npmjs.com/package/@flisk-sh/flisk) npm package, or the
 > [official website](https://flisk.sh/). Follow the installation links from these official sources.
 > A similar repository name or copied README does not establish that a download is official.
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Quick start
 
@@ -401,6 +479,9 @@ Set `FLISK_DEBUG=1` before running `flisk up --verbose` to include Starlark debu
 
 ### What Flisk writes for you
 
+<details>
+<summary><b>The files Flisk generates for the two-service shop</b></summary>
+
 You write one `service.json` per service. For the two-service shop above, Flisk writes the rest at three levels: the project, the stack, and each service.
 
 ```text
@@ -500,7 +581,13 @@ A stack with a database migrator also gets `docker-compose.migrator.autogenerate
 
 You never write an nginx config, a Dockerfile, a Compose file, or Traefik labels for this stack. `flisk up` regenerates these files when `service.json` changes and refuses to start if one was edited by hand. Python, Go, and Rust services, and optional features such as Playwright, get their own sets; the [generated-files guide](docs/generated-files.md) lists them and explains the drift checks.
 
+</details>
+
+
+
 See [how Flisk compares to alternative dev tools](docs/comparison.md), [how Flisk CLI works alongside Helm](https://flisk.sh/docs/with-helm/), the [service schema](runtime/engine/schemas/service-schema.json), and the [project configuration schema](runtime/engine/schemas/project-schema.json).
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Commands
 
@@ -534,6 +621,8 @@ Flisk works with:
 * **Databases & Tooling:** Prisma, Drizzle, Atlas, Dbmate
 * **Messaging & Gateway:** NATS, Traefik
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Configuration
 
 You edit three kinds of files; Flisk writes everything else and checks it for hand edits.
@@ -556,6 +645,8 @@ Flisk selects host ports from bounded fallback ranges for HTTP, HTTPS, and Postg
 
 Editor autocomplete and validation for both JSON files: [configuration and editor schemas](docs/configuration.md).
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## How Flisk works
 
 1. **Describe each service** in a `service.json` next to its code.
@@ -565,6 +656,9 @@ Editor autocomplete and validation for both JSON files: [configuration and edito
 ### Everything is wired together, and stays in sync
 
 You do not connect services by hand. Flisk derives each connection from the same `service.json` files and regenerates it when they change.
+
+<details>
+<summary><b>What Flisk updates when you change something</b></summary>
 
 | When you... | Flisk updates |
 | --- | --- |
@@ -576,7 +670,11 @@ You do not connect services by hand. Flisk derives each connection from the same
 | Run on a project with an older or missing `.env` | Missing secrets such as `JWT_SECRET` are generated without overwriting your values. |
 | Declare `dependsOn` | Services start in health-checked order. |
 
+</details>
+
 See [how `flisk up` works](docs/how-flisk-up-works.md) for the full startup sequence.
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Why Flisk CLI?
 
@@ -587,6 +685,9 @@ How Flisk compares, in 10 categories with two tools each. Pick a tab:
 <tr><td><a href="docs/compare/compose-tilt.md"><img src="docs/assets/tabs/compare/compose-tilt-selected.b6430755.svg" alt="Compose &amp; Tilt (selected)" width="159" height="48" align="top"></a><a href="docs/compare/kubernetes-dev.md"><img src="docs/assets/tabs/compare/kubernetes-dev.dfa5f16f.svg" alt="Kubernetes loops" width="175" height="48" align="top"></a><a href="docs/compare/local-kubernetes.md"><img src="docs/assets/tabs/compare/local-kubernetes.c6d934bd.svg" alt="Local clusters" width="151" height="48" align="top"></a><a href="docs/compare/process-runners.md"><img src="docs/assets/tabs/compare/process-runners.b6681417.svg" alt="Process runners" width="167" height="48" align="top"></a><a href="docs/compare/dev-environments.md"><img src="docs/assets/tabs/compare/dev-environments.552b3b67.svg" alt="Dev environments" width="178" height="48" align="top"></a><a href="docs/compare/cloud-workspaces.md"><img src="docs/assets/tabs/compare/cloud-workspaces.59ad3b90.svg" alt="Cloud workspaces" width="180" height="48" align="top"></a><a href="docs/compare/app-frameworks.md"><img src="docs/assets/tabs/compare/app-frameworks.6a800f81.svg" alt="App frameworks" width="166" height="48" align="top"></a><a href="docs/compare/monorepo-tools.md"><img src="docs/assets/tabs/compare/monorepo-tools.3bd97380.svg" alt="Monorepo tools" width="161" height="48" align="top"></a><a href="docs/compare/cluster-bridges.md"><img src="docs/assets/tabs/compare/cluster-bridges.5987c7b4.svg" alt="Cluster bridges" width="159" height="48" align="top"></a><a href="docs/compare/ai-agents.md"><img src="docs/assets/tabs/compare/ai-agents.13e8fbd8.svg" alt="AI agents" width="120" height="48" align="top"></a><a href="docs/compare/compose-tilt.md"><img src="docs/assets/tabs/compare/count.8b0f72b7.svg" alt="10 comparisons" width="124" height="48" align="top"></a></td></tr>
 </table>
 <!-- /tabs:compare -->
+
+<details>
+<summary><b>Compare Flisk with Docker Compose and Tilt</b></summary>
 
 Docker Compose and Tilt are tools developers use to start the parts of an app on their computer. Compose runs [containers](docs/start/words.md#container) from a YAML settings file you write. [Tilt](docs/start/words.md#tilt) watches your files and live-updates the running app as you save them, from a Tiltfile you write. Flisk writes both files for you from one small `service.json` per service (per part of your app), then runs Tilt.
 
@@ -608,6 +709,10 @@ Docker Compose and Tilt are tools developers use to start the parts of an app on
 
 See the [detailed tool comparison](docs/comparison.md) for architectural tradeoffs, when each tool is the better choice, and migration workflows.
 
+</details>
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Examples
 
 Runnable examples show Flisk on real stacks. Start with the smallest one:
@@ -621,11 +726,15 @@ Runnable examples show Flisk on real stacks. Start with the smallest one:
 | [byo-jobs](examples/byo-jobs/README.md) | Bring-your-own jobs |
 | [flisk-example](examples/flisk-example/README.md) | A full multi-service stack |
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## When not to use Flisk
 
 - Your existing Compose or Tilt workflow already gives you a working local environment.
 - Helm is your whole development workflow and you do not want local services on Docker.
 - You do not want `service.json` manifests and generated local configuration.
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Requirements and support
 
@@ -633,9 +742,13 @@ For the Docker + Tilt path, install Docker (Desktop, OrbStack, Colima, or Kiri; 
 
 Flisk supports macOS, Linux, and Windows. On native Windows, `flisk demo` and projects whose services each declare a `command` run as local processes; the Docker stack runs through **WSL2 Ubuntu**, and `flisk up` on a Docker project exits 1 with “Landscape startup needs Ubuntu on WSL2.” See the **[Windows & WSL2 guide](docs/wsl2.md)** for the recommended setup, prerequisites, verification steps, and troubleshooting.
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Roadmap
 
 For the next 12 months Flisk plans to keep 1.x stable (`flisk up`, scaffolding, generated files and `flisk config verify` stay backward compatible), keep the core free, keep Windows and WSL2 working, keep hardening the supply chain, keep the docs current, and add maintainers. It does not plan to deploy to production or to target Kubernetes. The full plan, and how to propose a change: [ROADMAP.md](docs/ROADMAP.md).
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## License matrix
 
@@ -647,7 +760,11 @@ For the next 12 months Flisk plans to keep 1.x stable (`flisk up`, scaffolding, 
 
 Core stays free. Premium is a separate key for the extras above; no key required to run `flisk up`.
 
+Flisk is MIT-licensed; see [LICENSE](LICENSE). The [license boundary](docs/project/GOVERNANCE.md#license-boundary-and-donation-scope) says which code is MIT and which is downloaded with a key. Project governance: [GOVERNANCE.md](docs/project/GOVERNANCE.md), [MAINTAINERS.md](docs/project/MAINTAINERS.md), [ADOPTERS.md](docs/project/ADOPTERS.md), [TRUST.md](docs/project/TRUST.md) (due diligence).
+
 Stability: 1.x.
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## FAQ
 
@@ -713,6 +830,8 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 
 </details>
 
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Docs
 
 - [Flisk 101: a 13-lab course for beginners](docs/101/README.md)
@@ -724,6 +843,10 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 - [Running AI agents in Flisk](docs/agents/ai-agents.md)
 - [FAQ for agencies and multi-client teams](docs/faq-teams.md)
 - [Working alongside Helm](docs/with-helm.md)
+
+<details>
+<summary><b>More docs (24 more)</b></summary>
+
 - [Scope: local development, and what does not carry over to production](docs/scope.md)
 - [Known limitations: what to expect as an early adopter](docs/known-limitations.md)
 - [Gradual adoption: adding Flisk to an existing repository](docs/gradual-adoption.md)
@@ -749,11 +872,23 @@ Then run `flisk doctor` and retry the same task. If the problem persists, [open 
 - [Scale fixture measurements and caveats](docs/benchmarks/scale-bench.md)
 - [How to run the start-time benchmark](scripts/benchmark/README.md#flisk-up-warm-start-benchmark)
 
+</details>
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
+
 ## Community
 
 <a href="https://www.producthunt.com/products/flisk?utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=flisk-readme" target="_blank" rel="noopener noreferrer"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1289517&amp;theme=light" alt="Flisk on Product Hunt" width="250" height="54" /></a> <a href="https://trendshift.io/repositories/266432?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-266432" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/266432/weekly?language=Starlark" alt="flisk-sh%2Fflisk | Trendshift" width="250" height="55"/></a>
 
+| [![Discord](https://img.shields.io/badge/discord-join-5865F2?labelColor=black&logo=discord&logoColor=white&style=for-the-badge)](https://discord.gg/qMu5Xn8Kaq) | Join the Flisk Discord to ask a question, get help picking a task, or talk to other people running Flisk. |
+| :--- | :--- |
+| [![Sponsor](https://img.shields.io/badge/sponsor-flisk--sh-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=for-the-badge)](https://github.com/sponsors/flisk-sh) | Sponsors pay for the work behind Flisk: releases, the demo that must always run, and answers to your issues. |
+
+[![AI search score](https://citable.flisk.si/badge/flisk.sh.svg)](https://citable.flisk.si/flisk.sh)
+
 **Ecosystem map:** examples, articles, related tools, and notes live in [awesome-flisk-framework](https://github.com/flisk-sh/awesome-flisk-framework).
+
+<div align="right"><a href="#readme-top"><sub>↑ Back to top</sub></a></div>
 
 ## Contributing and license
 

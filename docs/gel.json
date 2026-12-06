@@ -114,7 +114,6 @@
       "runtime/engine/scripts/debug-container.sh": 3,
       "scripts/audit-codebase.sh": 10,
       "scripts/e2e/collect-evidence.sh": 7,
-      "scripts/e2e/queue-suite-paths.sh": 5,
       "scripts/e2e/retry-infra.sh": 5,
       "scripts/e2e/select-journeys.sh": 7,
       "scripts/e2e/verify-byo-template.sh": 5,

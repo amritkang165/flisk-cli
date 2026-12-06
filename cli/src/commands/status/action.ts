@@ -32,6 +32,7 @@ import {
 } from "../../utils/native-runtime.js";
 import { isNativeProject, isNativeService } from "../../utils/native-service.js";
 import { findProjectRoot } from "../../utils/paths.js";
+import { readProjectJson } from "../../utils/project-reader.js";
 import { resolveCommandProject } from "../../utils/project-resolution.js";
 import { relativeResourceFolder } from "../../utils/resource-relative-path.js";
 import { applyServiceLocalOverrides } from "../../utils/service-local-overrides.js";
@@ -248,7 +249,8 @@ export async function statusAction(options: StatusActionOptions, command: Comman
       json: options.json,
     });
 
-    // Discover first: outside a project this fails before any status line is printed.
+    // Reject a damaged project manifest before displaying status based on fallback settings.
+    readProjectJson(projectRoot, { rejectInvalid: true });
     const all = createDiscoveryContext();
     const stack = options.stack;
     const stacks = stack ? all.stacks.filter((entry) => entry.name === stack) : all.stacks;

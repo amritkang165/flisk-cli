@@ -130,13 +130,16 @@ describe("flisk config verify --json", () => {
 
     const result = runVerify(projectRoot);
 
-    // A malformed project.json is the person's to fix, so it is a FliskError (exit 1) and not an INTERNAL crash (#5546).
     expect(result.status).toBe(1);
     expect(parseEnvelope(result.stdout)).toMatchObject({
       schemaVersion: 1,
       data: null,
       errors: [
-        { code: "COMMAND_FAILED", suggestions: expect.arrayContaining([expect.any(String)]) },
+        {
+          code: "CONFIG_INVALID",
+          message: expect.stringContaining("Could not parse project.json at"),
+          suggestions: expect.arrayContaining([expect.any(String)]),
+        },
       ],
     });
     expect(result.stderr).toContain("JSON");

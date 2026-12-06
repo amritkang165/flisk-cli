@@ -17,7 +17,7 @@ import { catchAllBasePathWarning, checkDuplicateBasePaths, checkDuplicateResourc
 import { errorFactories, FliskError, requireProjectRoot, runCommand, showError, } from "../utils/errors.js";
 import { enforceFliskVersionGate } from "../utils/flisk-version-gate.js";
 import { runJsonCommand } from "../utils/json-command.js";
-import { createMachineEnvelope, writeMachineError } from "../utils/machine-output.js";
+import { createMachineEnvelope, machineError, writeMachineError } from "../utils/machine-output.js";
 import { isNativeProject } from "../utils/native-service.js";
 import { findProjectRoot } from "../utils/paths.js";
 import { addProjectOption } from "../utils/project-resolution.js";
@@ -139,22 +139,19 @@ export const configCommand = addProjectOption(new Command("config"), "config")
         });
         const { resources, problems } = discoverResourcesWithProblems(projectRoot);
         warnAboutSkippedFiles(problems);
-        // Reporting only: verify never applies these fields to generated files. A malformed local file is a
-        // machine-local problem, so it must not stop verification of the committed configuration. Text
-        // verification never inspects local files at all.
+        // Reporting only: verify never applies these fields to generated files, but a malformed
+        // service.local.json will be refused by `flisk up`, so verify reports and fails on it.
         let overrides = [];
         let overrideErrors = [];
-        if (options.json) {
-            try {
-                // Per file: one malformed local file must not hide another service's valid override, and every
-                // malformed file is named, not only the first.
-                const applied = applyServiceLocalOverrides(resources, { skipInvalidFiles: true });
-                overrides = applied.overrides;
-                overrideErrors = applied.invalidFiles;
-            }
-            catch (error) {
-                overrideErrors = [error instanceof Error ? error.message : String(error)];
-            }
+        try {
+            // Per file: one malformed local file must not hide another service's valid override, and every
+            // malformed file is named, not only the first.
+            const applied = applyServiceLocalOverrides(resources, { skipInvalidFiles: true });
+            overrides = applied.overrides;
+            overrideErrors = applied.invalidFiles;
+        }
+        catch (error) {
+            overrideErrors = [error instanceof Error ? error.message : String(error)];
         }
         const manifestPaths = [
             ...resources.map((r) => r.configPath),
@@ -212,25 +209,32 @@ export const configCommand = addProjectOption(new Command("config"), "config")
         const sharedPostgresErrors = [...graphErrors];
         if (options.json) {
             console.log(JSON.stringify(createMachineEnvelope({
-                valid: Boolean(result.valid && sharedPostgresErrors.length === 0 && prismaOk),
+                valid: Boolean(result.valid &&
+                    sharedPostgresErrors.length === 0 &&
+                    prismaOk &&
+                    overrideErrors.length === 0),
                 checkout: getCheckoutIdentity(projectRoot),
                 errors: [
                     ...result.errors,
                     ...sharedPostgresErrors,
                     ...(prismaOk ? [] : [prismaConsistency.message]),
+                    ...overrideErrors,
                 ],
                 warnings: result.warnings,
                 diffs: result.diffs,
                 diffLineLimit: result.diffLineLimit,
                 state: result.state,
                 overrides,
-                // Separate from `errors`: a bad service.local.json does not invalidate generated files.
                 overrideErrors,
                 sharedPlatformPostgres: sharedPostgres,
                 unsetEnvReferences: unsetEnvRefs,
-            })));
-            if (!result.valid || sharedPostgresErrors.length > 0 || !prismaOk)
+            }, overrideErrors.map((message) => machineError("OVERRIDE_INVALID", message)))));
+            if (!result.valid ||
+                sharedPostgresErrors.length > 0 ||
+                !prismaOk ||
+                overrideErrors.length > 0) {
                 process.exit(1);
+            }
             return;
         }
         console.log(chalk.blue("🔍 Verifying configuration...\n"));
@@ -238,6 +242,9 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             console.warn(chalk.yellow(`⚠️  ${warning}`));
         }
         for (const error of sharedPostgresErrors) {
+            showError(error);
+        }
+        for (const error of overrideErrors) {
             showError(error);
         }
         if (!prismaOk)
@@ -263,7 +270,10 @@ export const configCommand = addProjectOption(new Command("config"), "config")
             sharedPostgres.focusWouldEnableDatabaseManagement) {
             console.log(chalk.yellow("ℹ️  Postgres will not start from project.json/generated Tiltfile, but default focus/CORE_INFRA expansion would enable database-management on a typical flisk up"));
         }
-        if (result.valid && sharedPostgresErrors.length === 0 && prismaOk) {
+        if (result.valid &&
+            sharedPostgresErrors.length === 0 &&
+            prismaOk &&
+            overrideErrors.length === 0) {
             console.log(chalk.green("✅ All files are in sync!"));
             return;
         }

@@ -47,6 +47,7 @@ import { formatPortFallbackNotice } from "../utils/port-fallback-notice.js";
 import { findPortContainer, findPortOccupant } from "../utils/port-occupant.js";
 import { applyProfiles, declaredProfiles, describeSkipped, } from "../utils/profiles.js";
 import { findForeignContainerOwners, upOwnerRefusal } from "../utils/project-owner.js";
+import { readProjectJson } from "../utils/project-reader.js";
 import { projectNameAt, recordProjectRoot } from "../utils/project-registry.js";
 import { cloneMissingRepos } from "../utils/project-repos.js";
 import { absoluteProjectArgs } from "../utils/project-resolution.js";
@@ -925,6 +926,16 @@ function upVersionFloor(run) {
                         : "FLISK_VERSION_TOO_OLD", message),
             ]),
         });
+        // Catch invalid JSON before either runtime is selected. Native projects
+        // can use a minimal manifest, so this only checks that it is a JSON object.
+        try {
+            readProjectJson(run.versionRoot, { rejectInvalid: true });
+        }
+        catch (error) {
+            if (error instanceof FliskError)
+                run.failError(error);
+            throw error;
+        }
     }
 }
 /**

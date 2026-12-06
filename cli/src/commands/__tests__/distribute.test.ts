@@ -4,7 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureExit } from "../../test-support/doubles.js";
-import { createTempProject, parseEnvelope, runCommandInProcess } from "../../test-support/index.js";
+import {
+  createTempProject,
+  parseEnvelope,
+  runCommandInProcess,
+  runFlisk,
+} from "../../test-support/index.js";
 import {
   buildBoard,
   buildKit,
@@ -68,6 +73,7 @@ const fullDist: DistributionFile = {
 };
 
 const originalCwd = process.cwd();
+
 let logs: string[] = [];
 let warns: string[] = [];
 let errors: string[] = [];
@@ -99,6 +105,14 @@ async function runDistribute(root: string, args: string[]): Promise<string> {
 }
 
 describe("distribute board", () => {
+  it("shows text and JSON board examples in CLI help", () => {
+    const result = runFlisk(["distribute", "board", "--help"], { cwd: project() });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^Examples:$/m);
+    expect(result.stdout).toMatch(/^ {2}flisk distribute board$/m);
+    expect(result.stdout).toContain("flisk distribute board --json");
+  });
+
   it("fills cells from service.json and says what is missing without distribution.json", () => {
     const root = project();
     const board = buildBoard(discoverResourcesFromRoot(root), null);

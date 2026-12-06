@@ -11,6 +11,8 @@ Notable changes to the `flisk` CLI. Versions match [npm](https://www.npmjs.com/p
 - A native `flisk up --dry-run` leaves the user project registry untouched.
 - Synced `docs/assets/ecosystem.svg` and the `README.md` ecosystem alt text with the live CLI registries (91 building blocks: 5 languages, 10 web frameworks, 10 API frameworks, 13 resource types including `storage`/`mail`/`payment`, 11 data and AI services including `MySQL`/`MongoDB`/`ClickHouse`, 25 MCP tools including `wait`/`tool_add`, and 17 starter projects) and added `scripts/docs/ecosystem.mjs` (`--check` wired into `tests/e2e/static/skills-and-docs.sh`) plus unit tests (#268).
 
+- `flisk status`, `flisk stacks`, and `flisk resources` now report a malformed project.json as `CONFIG_INVALID` instead of showing results based on fallback settings (#288). `flisk project --check` also checks the manifest before reporting that generated configuration is valid. `flisk config verify` and `flisk up --dry-run` report the same configuration error before verifying files or selecting a runtime.
+
 ## 1.4.79 (2026-12-04)
 
 - Added a 5-bullet "What makes a good first issue" definition (requiring a file/function pointer, 1–2 file scope, verification steps, no secrets/heavy infra, and a `difficulty:*` label) to `.github/CONTRIBUTING.md`, along with `scripts/gfi-audit.sh` (`scripts/gfi-audit.mjs` + unit tests) to audit open `good first issue` hygiene (#236).

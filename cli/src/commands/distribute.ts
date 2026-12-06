@@ -58,6 +58,7 @@ const boardCommand = new Command("board")
     "Print the Zachman board: six perspectives (Planner to User) by six questions, each cell read from service.json or distribution.json",
   )
   .option("--json", "Output the board as a versioned JSON envelope", false)
+  .addHelpText("after", "\nExamples:\n  flisk distribute board\n  flisk distribute board --json")
   .action(async (options: { json?: boolean }) => {
     await run(Boolean(options.json), async () => {
       const root = projectRootOrThrow();

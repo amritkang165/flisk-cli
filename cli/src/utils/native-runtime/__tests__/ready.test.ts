@@ -250,12 +250,12 @@ describe("reason helpers", () => {
     writeFileSync(join(withBun, "bun"), "");
     const withoutBun = createTempDir();
     // The service's own PATH decides, not this process's: it has bun, the service's PATH does not.
-    expect(missingProgramReason(basePlan({ command: "bun run dev", env: { PATH: withBun } }), 127)).toBe(
-      "a command it runs was not found; see its output above",
-    );
-    expect(missingProgramReason(basePlan({ command: "bun run dev", env: { PATH: withoutBun } }), 127)).toBe(
-      "runs bun, which is not installed",
-    );
+    expect(
+      missingProgramReason(basePlan({ command: "bun run dev", env: { PATH: withBun } }), 127),
+    ).toBe("a command it runs was not found; see its output above");
+    expect(
+      missingProgramReason(basePlan({ command: "bun run dev", env: { PATH: withoutBun } }), 127),
+    ).toBe("runs bun, which is not installed");
   });
 
   it("builds the first-start failure reason", () => {

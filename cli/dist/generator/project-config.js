@@ -13,7 +13,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PROJECT_JSON } from "../utils/constants.js";
-import { ConfigInvalidError, FliskError, NotInProjectError } from "../utils/errors.js";
+import { ConfigInvalidError, NotInProjectError } from "../utils/errors.js";
 const PHASE_NAMES = ["pre_alpha", "alpha", "beta", "out_of_scope"];
 /** Every part of `value` that does not have the shape of the phase table, named by field path. */
 function phaseShapeProblems(value, fieldName, prefix) {
@@ -283,9 +283,6 @@ const PROJECT_JSON_DISPLAY = `.flisk/${PROJECT_JSON}`;
  */
 export function readProjectConfig(projectRoot) {
     const projectJsonPath = path.join(projectRoot, ".flisk", PROJECT_JSON);
-    // A project.json that exists but cannot be read or parsed stays a plain Error: `flisk config verify --json` documents
-    // it as a structured INTERNAL error with exit code 2 (docs/reference/machine-readable-cli.md). A field with the
-    // wrong type is the user's own file, so it is a FliskError that names the field and exits 1.
     let jsonContent;
     try {
         jsonContent = fs.readFileSync(projectJsonPath, "utf-8");
@@ -295,7 +292,7 @@ export function readProjectConfig(projectRoot) {
             throw new ProjectConfigNotFoundError(`Project config not found: ${projectJsonPath}. Run 'flisk project --yes' first.`, ["flisk project --yes"]);
         }
         const reason = error instanceof Error ? error.message : String(error);
-        throw new FliskError(`Could not read project.json at ${projectJsonPath}: ${reason}`, [
+        throw new ConfigInvalidError(`Could not read project.json at ${projectJsonPath}: ${reason}`, [
             "Check that the file exists and that you can read it",
             "Run `flisk doctor` to check the project",
         ]);
@@ -306,7 +303,7 @@ export function readProjectConfig(projectRoot) {
     }
     catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        throw new FliskError(`Could not parse project.json at ${projectJsonPath}: ${reason}`, [
+        throw new ConfigInvalidError(`Could not parse project.json at ${projectJsonPath}: ${reason}`, [
             "Fix the JSON syntax in the file, or restore it from git",
             "Run `flisk project --yes` to create a fresh one",
         ]);

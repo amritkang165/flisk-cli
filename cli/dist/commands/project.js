@@ -219,17 +219,30 @@ export const projectCommand = addYesOption(new Command("project"))
             // selected: without --path they would initialise or regenerate the
             // caller's project instead of the checked one (#5035).
             const pathArg = requestedOptionPath ? ` --path ${shellQuote(requestedOptionPath)}` : "";
-            const allFilesExist = MASTER_CONFIG_FILES.every((f) => existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
-            const projectJsonExists = existsSync(projectJsonPath);
+            let projectConfig;
+            try {
+                projectConfig = readProjectConfig(projectRoot);
+            }
+            catch (error) {
+                if (error instanceof FliskError && "code" in error && error.code === "NOT_IN_PROJECT") {
+                    projectConfig = undefined;
+                }
+                else if (error instanceof FliskError && !(error instanceof ConfigInvalidError)) {
+                    throw new ConfigInvalidError(error.message, error.suggestions);
+                }
+                else
+                    throw error;
+            }
+            const missingFiles = MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f)));
+            const valid = projectConfig !== undefined && missingFiles.length === 0;
             if (json) {
-                const valid = allFilesExist && projectJsonExists;
                 return {
                     data: {
                         action: "check",
                         projectRoot,
                         valid,
-                        hasProjectJson: projectJsonExists,
-                        missingFiles: MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk", ".flisk-out", f))),
+                        hasProjectJson: projectConfig !== undefined,
+                        missingFiles,
                     },
                     errors: valid
                         ? []
@@ -245,8 +258,7 @@ export const projectCommand = addYesOption(new Command("project"))
                     exitCode: valid ? 0 : 1,
                 };
             }
-            if (allFilesExist && projectJsonExists) {
-                const projectConfig = readProjectConfig(projectRoot);
+            if (valid && projectConfig) {
                 if (!quiet) {
                     showSuccess("Project configuration is valid");
                     showDetail(`Project: ${projectConfig.project.name}`, 3);
@@ -256,13 +268,10 @@ export const projectCommand = addYesOption(new Command("project"))
             }
             else {
                 console.log(chalk.yellow("⚠️  Project configuration incomplete:"));
-                if (!projectJsonExists)
+                if (!projectConfig)
                     showDetail(".flisk/project.json (not found)", 3);
-                if (!allFilesExist) {
-                    for (const f of MASTER_CONFIG_FILES.filter((f) => !existsSync(join(projectRoot, ".flisk/.flisk-out", f)))) {
-                        showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
-                    }
-                }
+                for (const f of missingFiles)
+                    showDetail(`.flisk/.flisk-out/${f} (not found)`, 3);
                 showDetail(`Run \`flisk project${pathArg}\` to create them.`);
                 process.exit(1);
             }

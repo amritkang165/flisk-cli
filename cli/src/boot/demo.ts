@@ -1,7 +1,15 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { cwd } from "node:process";
@@ -9,6 +17,7 @@ import chalk from "chalk";
 import { type DemoRootOptions, tiltWatchPorts } from "../utils/demo-args.js";
 import type { DemoPhase, DemoPhaseStatus } from "../utils/demo-stage.js";
 import { directoryStats } from "../utils/directory-stats.js";
+import { showError } from "../utils/flisk-error.js";
 import { formatBytes } from "../utils/formatting.js";
 import { checkColimaGate, checkPlatformGate, checkRootOptionGates } from "./error-gate.js";
 
@@ -38,11 +47,20 @@ export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<numbe
   if (input.rootOptions.reset) {
     return resetDemoFolders(input);
   }
+  if (!templateArg) return undefined;
+  if (input.rootOptions.project) {
+    const destination = resolve((input.cwd ?? cwd)(), input.rootOptions.project);
+    if (existsSync(destination) && !statSync(destination).isDirectory()) {
+      showError(`${destination} is not a folder.`, undefined, [
+        `Pass a new or empty folder: flisk ${templateArg} --project <dir>`,
+      ]);
+      return 1;
+    }
+  }
   if (templateArg === "demo") {
     const nativeCode = await runNativeDemoFallback(input);
     if (nativeCode !== undefined) return nativeCode;
   }
-  if (!templateArg) return undefined;
   return runTemplateDemo(input, templateArg);
 }
 

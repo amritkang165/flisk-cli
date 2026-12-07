@@ -218,6 +218,83 @@ describe("runDemoBootstrap", () => {
     expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { mode: "Docker demo", template: "demo", reason: null },
+    { mode: "native demo", template: "demo", reason: "--no-docker was passed" },
+    { mode: "template demo", template: "restaurant", reason: null },
+  ])("refuses a file destination before $mode setup (#514)", async ({ template, reason }) => {
+    const destination = join(workdir, "afile");
+    writeFileSync(destination, "hi\n");
+    mocks.nativeDemoReason.mockResolvedValue(reason);
+
+    const code = await runDemoBootstrap(
+      input({
+        argv: ["node", "flisk", template, ...(reason ? ["--no-docker"] : []), "--project", "afile"],
+        rootOptions: { keep: false, help: false, yes: false, template, project: "afile" },
+      }),
+    );
+
+    expect(code).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining(`${destination} is not a folder.`),
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining(`flisk ${template} --project <dir>`),
+    );
+    expect(mocks.staleVersionNotice).not.toHaveBeenCalled();
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.assertMachineReadyOrExit).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    expect(mocks.runStackQuiet).not.toHaveBeenCalled();
+    expect(readFileSync(destination, "utf8")).toBe("hi\n");
+  });
+
+  it("refuses an absolute file destination (#514)", async () => {
+    const destination = join(workdir, "a file");
+    writeFileSync(destination, "keep me");
+
+    expect(
+      await runDemoBootstrap(
+        input({
+          rootOptions: {
+            keep: false,
+            help: false,
+            yes: false,
+            template: "demo",
+            project: destination,
+          },
+        }),
+      ),
+    ).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining(`${destination} is not a folder.`),
+    );
+    expect(readFileSync(destination, "utf8")).toBe("keep me");
+  });
+
+  it("answers help before checking a file destination (#514)", async () => {
+    const destination = join(workdir, "afile");
+    writeFileSync(destination, "keep me");
+
+    expect(
+      await runDemoBootstrap(
+        input({
+          rootOptions: {
+            keep: false,
+            help: true,
+            yes: false,
+            template: "demo",
+            project: destination,
+          },
+        }),
+      ),
+    ).toBe(0);
+    expect(showDemoHelp).toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
+    expect(readFileSync(destination, "utf8")).toBe("keep me");
+  });
+
   it("warns about a stale CLI copy before the native demo decision (#4119)", async () => {
     mocks.nativeDemoReason.mockResolvedValue("--no-docker was passed");
     const code = await runDemoBootstrap(

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Flisk Landscape contributors
 // SPDX-License-Identifier: MIT
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -218,17 +219,70 @@ describe("runDemoBootstrap", () => {
     expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
   });
 
-  it.each([null, "--no-docker was passed"])(
-    "refuses a --project that is a file (native reason: %s) (#514)",
-    async (reason) => {
+  it.each(
+    [
+      { template: "demo", reason: null, absolute: false },
+      { template: "demo", reason: "--no-docker was passed", absolute: false },
+      { template: "demo", reason: null, absolute: true },
+      { template: "demo", reason: "--no-docker was passed", absolute: true },
+      { template: "restaurant", reason: null, absolute: false },
+      { template: "restaurant", reason: null, absolute: true },
+    ].flatMap((entry) => (["dir", "project"] as const).map((flag) => ({ ...entry, flag }))),
+  )(
+    "refuses a file for $template via --$flag (native reason: $reason, absolute: $absolute) (#514)",
+    async ({ template, reason, absolute, flag }) => {
       mocks.nativeDemoReason.mockResolvedValue(reason);
       writeFileSync(join(workdir, "afile"), "hi");
       const code = await runDemoBootstrap(
         input({
-          rootOptions: { keep: false, help: false, yes: false, template: "demo", project: "afile" },
+          rootOptions: {
+            keep: false,
+            help: false,
+            yes: false,
+            template,
+            [flag]: absolute ? join(workdir, "afile") : "afile",
+          },
         }),
       );
       expect(code).toBe(1);
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining("not a folder"));
+      expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+      expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+      expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+      expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.skipIf(process.platform === "win32")("refuses a named pipe before demo setup", async () => {
+    const pipe = join(workdir, "apipe");
+    execFileSync("mkfifo", [pipe]);
+    const code = await runDemoBootstrap(
+      input({
+        rootOptions: { keep: false, help: false, yes: false, template: "demo", dir: pipe },
+      }),
+    );
+    expect(code).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("not a folder"));
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+  });
+
+  it.each(["dir", "project"] as const)(
+    "prints help before validating a file passed to --%s",
+    async (flag) => {
+      writeFileSync(join(workdir, "afile"), "hi");
+      const code = await runDemoBootstrap(
+        input({
+          rootOptions: { keep: false, help: true, yes: false, template: "demo", [flag]: "afile" },
+        }),
+      );
+      expect(code).toBe(0);
+      expect(showDemoHelp).toHaveBeenCalledOnce();
+      expect(console.error).not.toHaveBeenCalled();
+      expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+      expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
       expect(mocks.runNativeDemo).not.toHaveBeenCalled();
       expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
     },

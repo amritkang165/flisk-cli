@@ -56,9 +56,9 @@ export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<numbe
   }
   if (templateArg && destinationArg) {
     const path = resolve((input.cwd ?? cwd)(), destinationArg);
-    // Both demo paths list this folder, which throws a raw ENOTDIR on a file (#514).
-    if (statSync(path, { throwIfNoEntry: false })?.isFile()) {
-      console.error(chalk.yellow(`${path} is a file, not a folder.`));
+    // Both demo paths need a directory, including when the target is a special file (#514).
+    if (statSync(path, { throwIfNoEntry: false })?.isDirectory() === false) {
+      console.error(chalk.yellow(`${path} is not a folder.`));
       console.error(chalk.gray("  Use --dir <path> with a new or empty folder."));
       return 1;
     }

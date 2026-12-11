@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -267,6 +275,46 @@ describe("runDemoBootstrap", () => {
     expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
     expect(mocks.runNativeDemo).not.toHaveBeenCalled();
     expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a dangling directory link before demo setup", async () => {
+    const missingTarget = join(workdir, "missing-target");
+    const link = join(workdir, "dangling-target");
+    symlinkSync(missingTarget, link, process.platform === "win32" ? "junction" : "dir");
+
+    const code = await runDemoBootstrap(
+      input({
+        rootOptions: { keep: false, help: false, yes: false, template: "demo", dir: link },
+      }),
+    );
+
+    expect(code).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("not a folder"));
+    expect(mocks.nativeDemoReason).not.toHaveBeenCalled();
+    expect(mocks.ensureGlobalInstall).not.toHaveBeenCalled();
+    expect(mocks.runNativeDemo).not.toHaveBeenCalled();
+    expect(mocks.cloneProjectTemplate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a directory link as a valid demo destination", async () => {
+    const target = join(workdir, "real-directory");
+    const link = join(workdir, "directory-link");
+    mkdirSync(target);
+    symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+    mocks.nativeDemoReason.mockResolvedValue("--no-docker was passed");
+    mocks.runNativeDemo.mockResolvedValue(3);
+
+    const code = await runDemoBootstrap(
+      input({
+        rootOptions: { keep: false, help: false, yes: false, template: "demo", dir: link },
+      }),
+    );
+
+    expect(code).toBe(3);
+    expect(mocks.runNativeDemo).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: link, reason: "--no-docker was passed" }),
+    );
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   it.each(["dir", "project"] as const)(

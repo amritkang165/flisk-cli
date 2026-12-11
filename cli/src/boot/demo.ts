@@ -3,6 +3,7 @@
 
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -56,8 +57,13 @@ export async function runDemoBootstrap(input: DemoBootstrapInput): Promise<numbe
   }
   if (templateArg && destinationArg) {
     const path = resolve((input.cwd ?? cwd)(), destinationArg);
-    // Both demo paths need a directory, including when the target is a special file (#514).
-    if (statSync(path, { throwIfNoEntry: false })?.isDirectory() === false) {
+    // A missing target can be created; an existing path must resolve to a directory. `statSync`
+    // follows valid directory links, while `lstatSync` lets us reject a dangling link (#514).
+    const pathInfo = lstatSync(path, { throwIfNoEntry: false });
+    const targetInfo = pathInfo?.isSymbolicLink()
+      ? statSync(path, { throwIfNoEntry: false })
+      : pathInfo;
+    if (pathInfo !== undefined && !targetInfo?.isDirectory()) {
       console.error(chalk.yellow(`${path} is not a folder.`));
       console.error(chalk.gray("  Use --dir <path> with a new or empty folder."));
       return 1;
